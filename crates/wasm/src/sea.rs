@@ -1,5 +1,5 @@
 //! The door to the open sea. Another game than the one in `lib.rs`, with its own names, so that neither can touch the other.
-use cna_sim::open::data::Rules;
+use cna_sim::open::data::{Rules, BATTLES};
 use cna_sim::open::view::{catalog, Views};
 use cna_sim::open::{Order, Sea};
 use std::cell::RefCell;
@@ -16,8 +16,13 @@ thread_local!(static HOST: RefCell<Host> = RefCell::default());
 /// A new day for this side. The names in the text do not change after it.
 #[no_mangle]
 pub extern "C" fn sea_start(seed: u32, side: i32) {
+    sea_battle(seed, side, 0);
+}
+#[no_mangle]
+pub extern "C" fn sea_battle(seed: u32, side: i32, battle: usize) {
     HOST.with_borrow_mut(|h| {
-        let rules = Rules::load(&[]).expect("the numbers of the open sea are read by its tests");
+        let rules = Rules::battle(BATTLES[battle].0, &[])
+            .expect("the numbers of the open sea are read by its tests");
         let sea = Sea::new(rules, seed);
         *h = Host {
             side: side.clamp(0, 1) as usize,
@@ -71,6 +76,8 @@ fn view<T>(which: i32, f: impl FnOnce(&Vec<f32>) -> T) -> T {
             &v.course,
             &v.decks,
             &v.events,
+            &v.passage,
+            &v.squalls,
         ];
         f(all[which as usize])
     })

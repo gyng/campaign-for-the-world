@@ -35,6 +35,11 @@ pub enum Order {
     Star(usize),
     /// A destroyer of a group lays smoke on this side.
     Smoke(usize, V),
+    Retire(usize),
+    Direct(usize),
+    Signal(usize),
+    Helm(usize, usize),
+    Rescue(usize),
 }
 
 impl Order {
@@ -60,6 +65,11 @@ impl Order {
             14 => Order::Hunt(i),
             15 => Order::Star(i),
             16 => Order::Smoke(i, way?),
+            17 => Order::Retire(i),
+            18 => Order::Direct(i),
+            19 => Order::Signal(i),
+            20 => Order::Helm(i, usize::try_from(a).ok()?),
+            21 => Order::Rescue(i),
             _ => return None,
         })
     }
@@ -75,6 +85,9 @@ impl Sea {
         (q.side == side && !q.through && !q.joined).then_some(g)
     }
     fn own_flight(&self, side: usize, f: usize) -> Option<usize> {
+        if self.passage.is_some() {
+            return None;
+        }
         let q = self.flights.get(f)?;
         let here = q.stand != Stand::Gone && !q.deck.is_some_and(|d| self.withdrawn(d));
         (q.side == side && q.row.is_some() && here).then_some(f)
@@ -98,9 +111,53 @@ impl Sea {
             return None;
         }
         match o {
+            Order::Retire(g) | Order::Direct(g) | Order::Signal(g) => {
+                self.own_group(side, g)?;
+                self.route(g, o)?;
+            }
+            Order::Helm(i, k) => {
+                let s = self.ships.get(i)?;
+                let f = self.fish.get(k)?;
+                if s.side != side
+                    || !self.afloat(i)
+                    || !f.seen
+                    || f.side == side
+                    || f.left <= 0.0
+                    || s.body.at.to(f.body.at) > 6.5
+                {
+                    return None;
+                }
+                let way = f.body.way;
+                let way = if way.dot(s.body.way) < 0.0 {
+                    way * -1.0
+                } else {
+                    way
+                };
+                self.passage.as_mut()?.crew[i].helm = Some(super::Turn {
+                    way,
+                    until: self.tick + self.rules.tactics.hold,
+                    own: true,
+                });
+            }
+            Order::Rescue(i) => {
+                if self.ships.get(i)?.side != side || self.passage.as_ref()?.crew[i].water == 0 {
+                    return None;
+                }
+                let d = self.nearest_escort(i)?;
+                self.ships[d].beside = Some(i);
+                self.stale(self.ships[d].group);
+                self.tell(What::Rescue, side, i, d, self.ships[i].body.at);
+            }
+
             Order::Course(g) => {
                 let g = self.own_group(side, g)?;
                 let q = &mut self.groups[g];
+                if self.passage.is_some() {
+                    q.path.drain(q.next..q.next + q.marks);
+                    q.marks = 0;
+                    q.turn = None;
+                    return Some(());
+                }
                 q.path.clear();
                 [q.next, q.marks] = [0, 0];
                 q.turn = None;
@@ -111,6 +168,11 @@ impl Sea {
                 let q = &mut self.groups[g];
                 if q.marks > 200 || !self.rules.wet(at) {
                     return None;
+                }
+                if self.passage.is_some() {
+                    q.path.insert(q.next + q.marks, at);
+                    q.marks += 1;
+                    return Some(());
                 }
                 q.path.truncate(q.marks);
                 q.path.push(at);

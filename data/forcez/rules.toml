@@ -1,0 +1,252 @@
+
+[tactics]
+# estimate
+hull = 1.35
+# estimate
+wheel = 0.0042
+# estimate
+swing = 0.0135
+# estimate
+ahead = 4
+# estimate
+hold = 300
+# estimate
+clear = 25
+# estimate
+middle = 0.6
+# estimate
+ring = 3.3
+# estimate
+shift = 0.0055
+# estimate
+close = 0.24
+# estimate
+falls = 0.86
+# estimate
+tow = 5
+
+[radar]
+# estimate
+high = 72
+# estimate
+low = 30
+# estimate
+rough = 40
+# estimate
+sure = 150
+# estimate
+near = 20
+# estimate
+look = 13
+# estimate
+error = 0.2
+
+[sight]
+# estimate
+day = 16
+# estimate
+dusk = 8
+# estimate
+night = 6
+# estimate
+track = 0.22
+
+[air]
+# estimate
+turn = 0.028
+# estimate
+climb = 0.0095
+# estimate
+dive = 0.028
+# estimate
+up = 0.7
+# estimate
+down = 1.25
+# estimate
+reach = 1.2
+# estimate
+level = 1.5
+# estimate
+burst = 12
+# estimate
+away = 40
+# estimate
+tight = 0.07
+# estimate
+zoom = 0.02
+# estimate
+room = 2
+# estimate
+bounce = 3
+# estimate
+above = 0.45
+# estimate
+kill = 0.08
+# estimate
+gunner = 0.012
+# estimate
+escort = 0.09
+# estimate
+turned = 0.03
+# estimate
+nerve = 0.12
+# estimate
+shake = 0.07
+# estimate
+harried = 0.45
+# estimate
+near = 2.5
+# estimate
+rounds = 0.18
+# estimate
+drawn = 7
+# estimate
+splits = [10, 6]
+# estimate
+patrol = 4.6
+
+[deck]
+# estimate
+start = 42
+# estimate
+land = 60
+# estimate
+fuel = 840
+# estimate
+home = 55
+
+[torpedo]
+# Type 91, Battle Summary 14 App F
+speed = 42
+# estimate
+air = 4.6
+# estimate
+sea = 6
+# estimate
+drop = 1.74
+# estimate
+early = 0.12
+# estimate
+wrong = 0.095
+# estimate
+harm = [0.42, 0.68]
+# estimate
+fire = 0.35
+
+[bomb]
+# estimate
+hit = 0.042
+# estimate
+turning = 0.5
+# estimate
+worst = 0.25
+# estimate
+harm = [0.15, 0.42]
+# estimate
+fire = [0.2, 0.6]
+
+[guns]
+# estimate
+flak = 0.32
+# estimate
+boats = 0.4
+# estimate
+depth = 0.3
+
+[star]
+# estimate
+shells = 3
+# estimate
+lasts = 150
+# estimate
+wide = 4.5
+# estimate
+reach = 3.8
+# estimate
+guns = 1.2
+
+[smoke]
+# estimate
+times = 3
+# estimate
+lasts = 420
+# estimate
+long = 6
+# estimate
+wrong = 2.2
+# estimate
+closer = 0.4
+
+[hunt]
+# estimate
+lasts = 2400
+# estimate
+finds = 0.2
+# estimate
+round = 2.2
+
+[submarine]
+# estimate
+speed = 4
+# estimate
+ahead = 15
+# estimate
+aside = [0.6, 3.4]
+# estimate
+fires = 2.6
+# estimate
+fan = 0.05
+# I-58, Battle Summary 14 sec 11
+fish = 5
+# estimate
+found = 0.18
+# estimate
+reach = 3
+# estimate
+wrong = 5
+
+[boat]
+# estimate
+speed = 32
+# estimate
+from = 15
+# estimate
+fires = 1.5
+# estimate
+fish = 2
+
+[harm]
+# estimate
+lost = 0.62
+# estimate
+gains = 0.5
+# estimate
+pumps = 0.12
+# estimate
+burns = 0.5
+# estimate
+quench = 0.5
+# estimate
+alone = 0
+# estimate
+guarded = 0
+# estimate
+coast = 0
+# estimate
+saved = 0.8
+# estimate
+strained = 0.6
+# estimate
+arrives = [0.87, 0.5]
+
+[staff]
+# estimate
+turns = 48
+# estimate
+screen = 110
+# estimate
+air = 150
+# estimate
+scramble = 260
+# estimate
+patrol = 0

@@ -49,7 +49,9 @@ impl Sea {
             if !f.seen && self.tick.is_multiple_of(5) {
                 let at = self.fish[i].body.at;
                 let near = |s: &super::Ship| {
-                    s.side == foe && s.fate != Fate::Sunk && s.body.at.to(at) < sees
+                    s.side == foe
+                        && s.fate != Fate::Sunk
+                        && s.body.at.to(at) < sees * self.look(s.body.at)
                 };
                 if self.ships.iter().any(near) {
                     let f = &mut self.fish[i];

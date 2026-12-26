@@ -7,6 +7,8 @@ pub mod data;
 mod fish;
 mod fly;
 mod know;
+mod mission;
+pub use mission::Passage;
 mod order;
 mod raid;
 mod sail;
@@ -14,6 +16,7 @@ mod staff;
 #[cfg(test)]
 mod tests;
 pub mod view;
+mod weather;
 
 use crate::rng::Rng;
 use body::{v, Body, V};
@@ -276,6 +279,15 @@ pub enum What {
     /// A star shell burns, and a destroyer, `a`, lays smoke.
     Star,
     Smoke,
+    Scouts,
+    Landing,
+    Checked,
+    Signal,
+    Shadow,
+    Rescue,
+    Recovered,
+    Rain,
+    LostSight,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Event {
@@ -296,6 +308,8 @@ pub struct Help {
 }
 
 pub struct Sea {
+    weather: weather::Weather,
+    pub passage: Option<Passage>,
     pub rules: Rc<Rules>,
     pub tick: u32,
     pub rng: Rng,
@@ -447,6 +461,8 @@ impl Sea {
             });
         }
         let mut sea = Sea {
+            weather: weather::Weather::new(&r, seed),
+            passage: r.mission.as_ref().map(|_| Passage::new(ships.len(), seed)),
             tick: 0,
             rng,
             help: [Help {
@@ -473,6 +489,16 @@ impl Sea {
         for g in 0..sea.groups.len() {
             sea.seat(g, true);
         }
+        if let Some(m) = &r.mission {
+            sea.passage.as_mut().unwrap().last = sea.middle(m.group);
+            sea.tell(
+                What::Scouts,
+                sea.groups[m.group].side,
+                m.group,
+                0,
+                sea.middle(m.group),
+            );
+        }
         sea
     }
 
@@ -482,6 +508,10 @@ impl Sea {
             return;
         }
         self.tick += 1;
+        self.weather.update(&self.rules, self.tick);
+        if self.passage.is_some() {
+            self.watch_passage();
+        }
         self.send();
         if self.tick.is_multiple_of(LOOK) {
             self.know();
@@ -527,6 +557,9 @@ impl Sea {
     }
     /// What counts in the end. Whoever is late and still afloat may yet arrive: under the coast more likely than not.
     pub fn score(&self, side: usize) -> f32 {
+        if self.passage.is_some() {
+            return self.home(side)[0] as f32;
+        }
         let [there, _] = self.tons(side);
         let late = (0..self.ships.len())
             .filter(|i| self.ships[*i].side == side && self.ships[*i].fate == Fate::Behind);
@@ -557,11 +590,20 @@ impl Sea {
             let side = q.side;
             self.groups[g].through = true;
             for i in 0..self.ships.len() {
-                if self.ships[i].group == g && self.ships[i].fate == Fate::Sails {
+                if self.passage.is_none()
+                    && self.ships[i].group == g
+                    && self.ships[i].fate == Fate::Sails
+                {
                     self.ships[i].fate = Fate::Through;
                 }
             }
-            self.tell(What::Through, side, g, 0, r.goal);
+            if self.passage.is_none() {
+                self.tell(What::Through, side, g, 0, r.goal);
+            }
+        }
+        if self.passage.is_some() {
+            self.arrivals();
+            return;
         }
         let waits =
             (0..self.ships.len()).any(|i| self.cargo(i) > 0.0 && self.ships[i].fate == Fate::Sails);
@@ -576,11 +618,15 @@ impl Sea {
         let mut d = Digest(0x811C_9DC5);
         d.int(self.tick);
         d.int(self.rng.state());
+        self.weather.digest(&mut d);
         for g in &self.groups {
             d.body(&g.guide);
             d.at(g.front);
             g.path.iter().for_each(|p| d.at(*p));
             d.int(g.next as u32);
+            if self.passage.is_some() {
+                d.int(g.marks as u32);
+            }
             d.at(g.turn.map_or(V::default(), |t| t.way));
             d.int(g.turn.map_or(0, |t| t.until));
             d.at(g.screen.way);
@@ -626,6 +672,9 @@ impl Sea {
         for q in &self.raiders {
             d.body(&q.body);
             d.num(q.high);
+            if q.circling != 0 {
+                d.int(q.circling);
+            }
             d.int(q.fish as u32 * 2 + q.gone as u32);
         }
         for f in &self.fish {
@@ -641,6 +690,14 @@ impl Sea {
         d.int(self.pots[0] * 16 + self.pots[1]);
         self.smoke.iter().for_each(|s| d.at(s.0));
         d.int(self.events.len() as u32);
+        if let Some(p) = &self.passage {
+            p.digest(&mut d);
+            for r in &self.raids {
+                if let Phase::Waits(t) = r.phase {
+                    d.int(t);
+                }
+            }
+        }
         d.0
     }
 }

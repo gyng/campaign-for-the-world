@@ -420,3 +420,133 @@ fn a_ship_under_the_coast_is_safer_than_one_left_alone() {
     assert!(fall(true).ships.iter().any(|q| q.coast));
     fall(false);
 }
+
+#[test]
+fn narrows_nobody_seed_seven() {
+    let mut s = sea(7);
+    s.order(0, Order::Staff(0));
+    while !s.over {
+        s.step();
+    }
+    assert_eq!(s.digest(), 0x6b37_3442);
+}
+
+fn patrol(seed: u32) -> Sea {
+    Sea::new(Rules::battle("forcez", &[]).unwrap(), seed)
+}
+
+#[test]
+fn missed_sweeps_and_silence() {
+    let mut s = patrol(3);
+    let m = Rc::get_mut(&mut s.rules).unwrap().mission.as_mut().unwrap();
+    m.chance = 0.0;
+    assert!(!s.order(0, Order::Start(0)));
+    assert!(!s.order(0, Order::Place(0, v(1.0, 1.0))));
+    assert_eq!(s.rules.gloom(20000), 2.0);
+    assert_eq!(s.rules.gloom(60000), 0.0);
+    steps(&mut s, 140000);
+    assert!(s.over);
+    assert!(s.passage.as_ref().unwrap().checked);
+    assert_eq!(s.flights.len(), 1);
+    assert_eq!(s.flights[0].stand, Stand::Ready);
+    assert!(!s.events.iter().any(|e| e.what == What::Started));
+}
+
+#[test]
+fn late_fighters_fly_to_the_last_report() {
+    let mut s = patrol(7);
+    let m = s.rules.mission.as_ref().unwrap();
+    let (call, delay) = (m.history, m.delay);
+    steps(&mut s, call);
+    let fix = s.middle(0);
+    assert!(s.order(0, Order::Signal(0)));
+    assert!(!s.order(0, Order::Signal(0)));
+    steps(&mut s, delay - 1);
+    assert_eq!(s.flights[0].stand, Stand::Ready);
+    s.step();
+    assert_eq!(s.flights[0].task, Task::Place(fix));
+    assert_eq!(s.flights[0].stand, Stand::Air);
+    assert!(s.flights[0].body.at.to(fix) > 100.0);
+    assert_ne!(s.middle(0), fix);
+}
+
+#[test]
+fn survivors_count_only_when_the_escort_returns() {
+    let mut s = patrol(2);
+    s.hurt(0, 10.0, 0.0);
+    assert!(s.order(0, Order::Rescue(0)));
+    steps(&mut s, 3600);
+    let p = s.passage.as_ref().unwrap();
+    assert!(p.crew[0].water > 0);
+    assert!(p.crew.iter().any(|c| c.aboard > 0));
+    assert_eq!(s.home(0)[3], 0);
+    steps(&mut s, 180000);
+    assert!(s.over);
+    assert_eq!(s.home(0)[3], s.rules.ships[0].survivors);
+}
+
+#[test]
+fn replay_a_diversion_and_a_signal() {
+    let run = || {
+        let mut s = patrol(9);
+        assert!(s.order(0, Order::Retire(0)));
+        steps(&mut s, 22000);
+        assert!(s.order(0, Order::Direct(0)));
+        steps(&mut s, 35000);
+        assert!(s.order(0, Order::Signal(0)));
+        steps(&mut s, 140000);
+        assert!(s.over);
+        assert!(!s.passage.as_ref().unwrap().checked);
+        s.digest()
+    };
+    assert_eq!(run(), run());
+}
+
+#[test]
+fn shadow_lost_and_regained() {
+    let mut s = patrol(7);
+    let at = s.middle(0);
+    s.weather.cells.fill((at, 20.0));
+    let wait = s.rules.rain.lose;
+    steps(&mut s, wait);
+    assert!(!s.passage.as_ref().unwrap().lost);
+    s.step();
+    assert!(s.passage.as_ref().unwrap().lost);
+    s.weather.cells.fill((V::default(), 1.0));
+    s.step();
+    assert!(!s.passage.as_ref().unwrap().lost);
+    let news: Vec<_> = s
+        .events
+        .iter()
+        .map(|e| e.what)
+        .filter(|e| matches!(e, What::Rain | What::LostSight | What::Shadow))
+        .collect();
+    assert_eq!(news, [What::Rain, What::LostSight, What::Shadow]);
+}
+
+#[test]
+fn bombers_switch_targets_then_circle() {
+    let mut s = patrol(7);
+    let rules = Rc::get_mut(&mut s.rules).unwrap();
+    rules.guns.flak = 0.0;
+    rules.rain.growth = 0.0;
+    s.weather.update(&s.rules, 0);
+    let at = s.ships[0].body.at;
+    s.turn_back(0, 0, at, v(1.0, 0.0), 3.0);
+    let q = &mut s.raiders[0];
+    q.fish = 1;
+    q.away = 0;
+    q.prey = Some(0);
+    s.weather.active = 1;
+    s.weather.cells[0] = (at, 0.1);
+    s.strike();
+    assert_eq!(s.raiders[0].prey, Some(1));
+    s.weather.cells[0] = (at, 10.0);
+    s.strike();
+    assert_eq!(s.raiders[0].prey, None);
+    assert_eq!(s.raiders[0].fish, 1);
+    assert_eq!(s.raiders[0].away, 0);
+    s.weather.active = 0;
+    s.strike();
+    assert!(s.raiders[0].prey.is_some());
+}

@@ -1,17 +1,20 @@
-//! Reads `data/pedestal/*.toml`. Everything is turned into km, seconds and rows here, so the rest needs no names.
+//! Reads the sea battles. Everything is turned into km, seconds and rows here, so the rest needs no names.
 use super::body::{v, V};
 use crate::data::doc::{Doc, Table};
 use std::rc::Rc;
 
-const TEXT: &str = concat!(
-    include_str!("../../../../data/pedestal/rules.toml"),
-    "\n",
-    include_str!("../../../../data/pedestal/sea.toml"),
-    "\n",
-    include_str!("../../../../data/pedestal/forces.toml"),
-    "\n",
-    include_str!("../../../../data/pedestal/day.toml")
-);
+macro_rules! battles {
+    ($($folder:literal),*) => {
+        pub const BATTLES: &[(&str,&str)] = &[$( ($folder, concat!(
+            include_str!(concat!("../../../../data/", $folder, "/rules.toml")), "\n",
+            include_str!(concat!("../../../../data/", $folder, "/sea.toml")), "\n",
+            include_str!(concat!("../../../../data/", $folder, "/forces.toml")), "\n",
+            include_str!(concat!("../../../../data/", $folder, "/day.toml")), "\n[weather]\n",
+            include_str!(concat!("../../../../data/", $folder, "/weather.toml"))
+        )) ),* ];
+    }
+}
+battles!("pedestal", "forcez");
 /// Km a second in a knot.
 pub const KNOT: f32 = 0.000_514_444;
 
@@ -88,6 +91,8 @@ pub struct Ship {
     pub class: usize,
     pub group: usize,
     pub cargo: f32,
+    pub crew: u32,
+    pub survivors: u32,
     pub fuel: bool,
     /// How far ahead and how far to the right.
     pub at: V,
@@ -163,7 +168,36 @@ pub struct Shape {
     pub points: Vec<V>,
     pub shoal: bool,
 }
+pub struct Mission {
+    pub group: usize,
+    pub turn: usize,
+    pub direct: Vec<V>,
+    pub report: u32,
+    pub inspect: V,
+    pub radius: f32,
+    pub dawn: u32,
+    pub search: u32,
+    pub retry: u32,
+    pub chance: f32,
+    pub early: f32,
+    pub bypass: f32,
+    pub hear: f32,
+    pub delay: u32,
+    pub reach: f32,
+    pub reserve: f32,
+    pub rescue: u32,
+    pub rate: u32,
+    pub second: f32,
+    pub combs: usize,
+    pub history: u32,
+    pub call: u32,
+}
+numbers!(Rain, "weather", wind: [f32; 2], drift: f32, belt: [f32; 4], count: usize, radius: [f32; 2],
+    growth: f32, circle: u32, leave: u32, clear: f32, near: f32, lose: u32, look: f32, wrong: f32);
 pub struct Rules {
+    pub hours: Vec<[f32; 8]>,
+    pub rain: Rain,
+    pub mission: Option<Mission>,
     pub name: String,
     pub from: String,
     pub sides: [String; 2],
@@ -238,7 +272,15 @@ impl Names {
 impl Rules {
     /// With some values changed, as in `torpedo.drop=2`.
     pub fn load(changes: &[String]) -> Result<Rc<Rules>, String> {
-        let mut doc = Doc::read(TEXT)?;
+        Self::battle(BATTLES[0].0, changes)
+    }
+    pub fn battle(folder: &str, changes: &[String]) -> Result<Rc<Rules>, String> {
+        let text = BATTLES
+            .iter()
+            .find(|b| b.0 == folder)
+            .ok_or_else(|| format!("unknown battle {folder}"))?
+            .1;
+        let mut doc = Doc::read(text)?;
         for c in changes {
             doc.set(c)?;
         }
@@ -258,7 +300,43 @@ impl Rules {
         let tick = |text: &str| Ok::<u32, String>(hour(text)?.saturating_sub(start) * 60);
         let [class, group, ship, deck, kind] =
             ["class", "group", "ship", "deck", "aircraft"].map(|n| Names::of(&doc, n));
+        let mission = if let Ok(t) = doc.table(&["mission"]) {
+            Some(Mission {
+                group: group.find(&t.get::<String>("group")?)?,
+                turn: t.get("turn")?,
+                direct: line(&t, "direct")?,
+                report: tick(&t.get::<String>("report")?)?,
+                inspect: spot(t.get("inspect")?),
+                radius: t.get("radius")?,
+                dawn: tick(&t.get::<String>("dawn")?)?,
+                search: tick(&t.get::<String>("search")?)?,
+                retry: t.get("retry")?,
+                chance: t.get("chance")?,
+                early: t.get("early")?,
+                bypass: t.get("bypass")?,
+                hear: t.get("hear")?,
+                delay: t.get("delay")?,
+                reach: t.get("reach")?,
+                reserve: t.get("reserve")?,
+                rescue: t.get("rescue")?,
+                rate: t.get("rate")?,
+                second: t.get("second")?,
+                combs: ship.find(&t.get::<String>("combs")?)?,
+                history: tick(&t.get::<String>("history")?)?,
+                call: tick(&t.get::<String>("call")?)?,
+            })
+        } else {
+            None
+        };
+        let weather = doc.table(&["weather"])?;
         let mut r = Rules {
+            hours: weather.get("hours")?,
+            rain: if weather.get::<usize>("count")? == 0 {
+                Rain::default()
+            } else {
+                Rain::read(&doc)?
+            },
+            mission,
             name: w.get("name")?,
             from: w.get("from")?,
             sides: w.get("sides")?,
@@ -344,6 +422,8 @@ impl Rules {
                 name: t.get("name")?,
                 class: class.find(&t.get::<String>("class")?)?,
                 group: group.find(&t.get::<String>("group")?)?,
+                crew: or(&t, "crew", 0)?,
+                survivors: or(&t, "survivors", 0)?,
                 cargo: or(&t, "cargo", 0.0)?,
                 fuel: or(&t, "fuel", false)?,
                 at: or(&t, "at", [0.0; 2]).map(|[x, y]| v(x, y))?,
@@ -456,6 +536,15 @@ impl Rules {
 
     /// 0 by day, 1 in the middle of the dusk, 2 in the dark.
     pub fn gloom(&self, tick: u32) -> f32 {
+        let tick = if let Some(m) = &self.mission {
+            let day = tick % 86400;
+            if day >= m.dawn {
+                return (2.0 - 2.0 * (day - m.dawn) as f32 / (self.dark - self.dusk)).max(0.0);
+            }
+            day
+        } else {
+            tick
+        };
         ((tick as f32 - self.dusk) / (self.dark - self.dusk) * 2.0).clamp(0.0, 2.0)
     }
     /// How far a ship sees another now.

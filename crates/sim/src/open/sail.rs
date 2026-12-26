@@ -57,7 +57,12 @@ impl Sea {
                 Some(t) => t.way,
                 None => {
                     while q.next + 1 < q.path.len() && q.path[q.next].to(q.guide.at) < PASSED {
-                        q.next += 1;
+                        if self.passage.is_some() && q.marks > 0 {
+                            q.path.remove(q.next);
+                            q.marks -= 1;
+                        } else {
+                            q.next += 1;
+                        }
                     }
                     let to = q.path.get(q.next).copied().unwrap_or(q.guide.at);
                     (to - q.guide.at).unit(q.guide.way)
@@ -181,7 +186,7 @@ impl Sea {
         }
         for i in 0..self.ships.len() {
             let s = &self.ships[i];
-            if s.fate == Fate::Sunk {
+            if s.fate == Fate::Sunk || (self.passage.is_some() && s.fate == Fate::Through) {
                 continue;
             }
             let row = &r.ships[s.row];
@@ -189,12 +194,25 @@ impl Sea {
             let q = &self.groups[s.group];
             let ring = class.screen && s.fate == Fate::Sails;
             let most = self.most(i);
-            let (want, pace) = if let Some(o) = s.beside {
+            let helm = self
+                .passage
+                .as_ref()
+                .and_then(|p| p.crew[i].helm)
+                .filter(|h| h.until > self.tick);
+            let (want, pace) = if let Some(h) = helm {
+                (h.way, most)
+            } else if let Some(o) = s.beside {
                 // Round the ship that she looks after, close by.
                 let to = self.ships[o].body.at + self.ships[o].body.way.right() * 0.45;
                 let far = to - s.body.at;
-                let speed = self.ships[o].body.speed + (far.len() * 0.02).min(0.01);
+                let speed = if self.ships[o].fate == Fate::Sunk {
+                    0.0
+                } else {
+                    self.ships[o].body.speed
+                } + (far.len() * 0.02).min(0.01);
                 (far.unit(s.body.way), speed)
+            } else if q.through && self.passage.is_some() {
+                ((r.goal - s.body.at).unit(s.body.way), most)
             } else if let Some((c, _)) = s.hunts {
                 // To where it is thought to be, and then round and round.
                 let (to, _) = self.guess(c);
@@ -297,7 +315,10 @@ impl Sea {
             if fate == Fate::Sails && most < pace * self.rules.tactics.falls {
                 self.ships[i].fate = Fate::Behind;
                 // Only ships with cargo are worth a question. A warship looks after herself.
-                if self.cargo(i) > 0.0 {
+                if self.cargo(i) > 0.0
+                    || (self.passage.is_some()
+                        && !self.rules.classes[self.rules.ships[i].class].screen)
+                {
                     self.ships[i].asks = self.tick + 420;
                 }
                 self.stale(g);
@@ -416,6 +437,11 @@ impl Sea {
             self.ships[i].group,
         );
         self.ships[i].fate = Fate::Sunk;
+        if let (Some(p), Some(m)) = (&mut self.passage, &self.rules.mission) {
+            p.crew[i].water = self.rules.ships[i].survivors;
+            p.crew[i].until = self.tick + m.rescue;
+            self.ships[i].asks = 0;
+        }
         self.ships[i].beside = None;
         self.ships
             .iter_mut()
@@ -439,7 +465,7 @@ impl Sea {
         for (i, s) in self.ships.iter().enumerate() {
             let class = &self.rules.classes[self.rules.ships[s.row].class];
             if s.side == side && self.afloat(i) && s.body.at.to(at) < class.reach {
-                sum += class.flak;
+                sum += class.flak * self.look(s.body.at);
             }
         }
         sum

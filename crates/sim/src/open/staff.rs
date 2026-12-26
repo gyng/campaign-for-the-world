@@ -21,7 +21,7 @@ impl Sea {
                     self.guard(side, g);
                 }
             }
-            if help.air {
+            if help.air && self.passage.is_none() {
                 self.direct(side);
             }
             if help.screen {

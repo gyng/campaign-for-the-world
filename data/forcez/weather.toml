@@ -1,0 +1,34 @@
+# Hour from first midnight, wind towards degrees south of east, force, sea, cloud, rain, haze, moon.
+latitude = 5
+noon = 750
+hours = [
+  [0, 52, 0.76, 0.83, 0.87, 0.78, 0.54, 0.08],
+  [9, 52, 0.91, 0.91, 0.96, 1, 0.68, 0.08],
+  [17, 52, 0.82, 0.87, 0.89, 0.89, 0.57, 0.08],
+  [22, 52, 0.94, 1, 0.99, 1, 0.72, 0.06],
+  [27, 52, 0.67, 0.82, 0.7, 0.53, 0.41, 0.23],
+  [32, 52, 0.45, 0.62, 0.38, 0.17, 0.3, 0.36],
+  [35, 52, 0.39, 0.54, 0.28, 0.11, 0.26, 0.38],
+  [37, 52, 0.34, 0.44, 0.22, 0, 0.22, 0.39],
+  [54, 52, 0.31, 0.36, 0.29, 0, 0.31, 0.4],
+]
+
+# Estimates. Wind unit vector, drift in km/h at full wind, rain belt in map km.
+wind = [0.6156615, 0.7880108]
+drift = 38
+belt = [330, 390, 820, 1140]
+# Count at full rain and radius range in km. Wind and rain vary above.
+count = 32
+radius = [14, 32]
+# Extra radius in km at full rain. Seconds a bomber circles for a clear run.
+growth = 4
+circle = 210
+# The first floatplanes leave by 23:00 on the 9th.
+leave = 23
+# Cloud above this cover cuts scout range. Rain limits it to near km.
+clear = 0.4
+near = 2
+# Seconds to lose contact, local sight multiplier and torpedo spread.
+lose = 240
+look = 0.5
+wrong = 2.5

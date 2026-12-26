@@ -1,0 +1,195 @@
+[class.kgv]
+model = "kgv"
+# ship particulars in HISTORY
+length = 227.1
+# ship particulars in HISTORY
+beam = 31.4
+# ship particulars in HISTORY
+speed = 28.3
+# estimate
+turn = 0.011
+# estimate
+strength = 2.45
+# estimate
+flak = 1.7
+# estimate
+reach = 3.6
+[class.renown]
+model = "renown"
+# ship particulars in HISTORY
+length = 242
+# estimate
+beam = 31
+# ship particulars in HISTORY
+speed = 31
+# estimate
+turn = 0.013
+# estimate
+strength = 1.7
+# estimate
+flak = 1
+# estimate
+reach = 3
+[class.etype]
+model = "escort"
+# ship particulars in HISTORY
+length = 100.3
+# ship particulars in HISTORY
+beam = 10.13
+# ship particulars in HISTORY
+speed = 35.5
+# estimate
+turn = 0.029
+# estimate
+strength = 0.7
+# estimate
+flak = 0.65
+# estimate
+reach = 2.4
+screen = true
+[class.vtype]
+model = "escort"
+# ship particulars in HISTORY
+length = 95.1
+# ship particulars in HISTORY
+beam = 9
+# ship particulars in HISTORY
+speed = 34
+# estimate
+turn = 0.028
+# estimate
+strength = 0.6
+# estimate
+flak = 0.4
+# estimate
+reach = 1.9
+screen = true
+[class.stype]
+model = "escort"
+# ship particulars in HISTORY
+length = 84.12
+# ship particulars in HISTORY
+beam = 8.13
+# ship particulars in HISTORY
+speed = 36
+# estimate
+turn = 0.03
+# estimate
+strength = 0.5
+# estimate
+flak = 0.35
+# estimate
+reach = 1.8
+screen = true
+
+[group.convoy]
+name = "Force Z"
+side = 0
+at = [6.65,105.65]
+speed = 19
+path = [[7.2,105.05],[5.7,105.23],[3.96,103.61],[3.83,103.61],
+ [3.76,103.77],[3.57,104.49],[2.65,104.47],[1.47,104.45],[1.28,104.26]]
+[group.detached]
+name = "Tenedos"
+side = 0
+with = "convoy"
+leaves = "18:25"
+withdraws = false
+# estimate
+speed = 16
+# estimate
+path = [[4.0,105.2],[2.5,104.7],[1.48,104.49],[1.26,104.23]]
+
+[ship.wales]
+crew = 1612
+survivors = 1285
+name = "HMS Prince of Wales"
+class = "kgv"
+group = "convoy"
+# estimate
+at = [-0.0, 0]
+[ship.repulse]
+crew = 1309
+survivors = 796
+name = "HMS Repulse"
+class = "renown"
+group = "convoy"
+# estimate
+at = [-1.2, 0]
+[ship.electra]
+crew = 145
+survivors = 100
+name = "HMS Electra"
+class = "etype"
+group = "convoy"
+[ship.express]
+crew = 145
+survivors = 100
+name = "HMS Express"
+class = "etype"
+group = "convoy"
+[ship.vampire]
+crew = 120
+survivors = 80
+name = "HMAS Vampire"
+class = "vtype"
+group = "convoy"
+[ship.tenedos]
+crew = 100
+survivors = 65
+name = "HMS Tenedos"
+class = "stype"
+group = "detached"
+
+[deck.sembawang]
+# estimate, land deck per data.rs
+at = [1.42,103.81]
+side = 0
+
+[aircraft.buffalo]
+name = "Brewster Buffalo"
+model = "buffalo"
+weapon = "guns"
+# estimate
+speed = 6.8
+# estimate
+minutes = 150
+[aircraft.nellbomb]
+name = "G3M 250 kg"
+model = "g3m"
+weapon = "bomb"
+# estimate
+speed = 5
+# estimate
+high = 3.2
+[aircraft.nellheavy]
+name = "G3M 500 kg"
+model = "g3m"
+weapon = "bomb"
+# estimate
+speed = 5
+# estimate
+high = 3.4
+[aircraft.nellfish]
+name = "G3M Type 91"
+model = "g3m"
+weapon = "torpedo"
+# estimate
+speed = 5
+# estimate
+high = 0.1
+[aircraft.betty]
+name = "G4M Type 91"
+model = "g4m"
+weapon = "torpedo"
+# estimate
+speed = 5.5
+# estimate
+high = 0.1
+
+[squadron.453]
+name = "453 RAAF"
+aircraft = "buffalo"
+deck = "sembawang"
+count = 10
+up = false

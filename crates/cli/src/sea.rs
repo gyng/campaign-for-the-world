@@ -282,6 +282,12 @@ pub fn main(words: &[String], changes: &[String]) -> Result<(), String> {
     let Some(name) = words.get(1) else {
         return table(number, &HANDS, changes);
     };
+    if cna_sim::open::data::BATTLES.iter().any(|b| b.0 == name) {
+        if Rules::battle(name, changes)?.mission.is_some() {
+            return passage_table(number, name, changes);
+        }
+        return table(number, &HANDS, changes);
+    }
     let hands: Vec<Hand> = HANDS
         .into_iter()
         .filter(|h| h.name.to_lowercase().contains(&name.to_lowercase()))
@@ -366,4 +372,159 @@ pub fn table(seeds: u32, hands: &[Hand], changes: &[String]) -> Result<(), Strin
         );
     }
     Ok(())
+}
+
+fn passage_table(seeds: u32, folder: &str, changes: &[String]) -> Result<(), String> {
+    let r = Rules::battle(folder, changes)?;
+    println!("{} | {seeds} days", r.name);
+    println!("who          seen% check%  none%   one%  both% escorts   men rescued  fish   min");
+    for policy in [
+        "Nobody",
+        "History",
+        "Retire",
+        "Direct",
+        "Signal",
+        "Helm",
+        "Screen",
+        "Stand by",
+        "Coast",
+        "Rescue",
+        "Late",
+        "Attentive",
+    ] {
+        let work = |part| {
+            let r = Rules::battle(folder, changes).unwrap();
+            let mut total = [0.0; 10];
+            for seed in (1..=seeds).filter(|s| s % 3 == part) {
+                let day = passage(&r, seed, policy);
+                for (sum, x) in total.iter_mut().zip(day) {
+                    *sum += x;
+                }
+            }
+            total
+        };
+        let mut total = [0.0; 10];
+        std::thread::scope(|t| {
+            let jobs: Vec<_> = (0..3).map(|i| t.spawn(move || work(i))).collect();
+            for job in jobs {
+                for (sum, x) in total.iter_mut().zip(job.join().unwrap()) {
+                    *sum += x;
+                }
+            }
+        });
+        let [seen, check, none, one, both, escorts, men, saved, fish, min] =
+            total.map(|x| x / seeds as f32);
+        println!("{policy:12} {seen:5.1} {check:6.1} {none:6.1} {one:6.1} {both:6.1} {escorts:7.2} {men:5.0} {saved:7.0} {fish:5.1} {min:5.1}");
+    }
+    Ok(())
+}
+fn passage(r: &Rc<Rules>, seed: u32, policy: &str) -> [f32; 10] {
+    let mut s = Sea::new(r.clone(), seed);
+    s.order(0, Order::Staff(0));
+    let m = r.mission.as_ref().unwrap();
+    let g = m.group;
+    let history = policy == "History";
+    let late = policy == "Late";
+    let active = late || policy == "Attentive";
+    let mut real = 0.0;
+    let mut pace = 60.0_f32;
+    let mut last = vec![0; r.ships.len()];
+    let mut screen = 0;
+    while !s.over {
+        assert!(
+            s.tick < r.end * 2,
+            "ships still at sea on day {seed} {policy}"
+        );
+        let now = s.tick;
+        if now == 0 && policy == "Retire" {
+            s.order(0, Order::Retire(g));
+        }
+        if now == m.report && policy == "Direct" {
+            s.order(0, Order::Direct(g));
+        }
+        if (history && now == m.history)
+            || ((active || policy == "Signal") && now == m.call + if late { 2400 } else { 0 })
+        {
+            s.order(0, Order::Signal(g));
+        }
+        if (active || policy == "Screen") && now > screen {
+            if let Some((way, since)) = s.threat(0, g) {
+                if now >= since + if late { 180 } else { 30 } {
+                    s.order(0, Order::Screen(g, way, 0.8));
+                    screen = now + 120;
+                }
+            }
+        }
+        for (i, prev) in last.iter_mut().enumerate() {
+            let ship = &s.ships[i];
+            if ship.asks > now && (active || policy == "Stand by") {
+                s.order(0, Order::Tow(i));
+            } else if ship.asks > now && policy == "Coast" {
+                s.order(0, Order::Coast(i));
+            }
+            if (active || history || policy == "Rescue")
+                && s.passage.as_ref().unwrap().crew[i].water > 0
+                && !s.ships.iter().any(|d| d.beside == Some(i))
+            {
+                s.order(0, Order::Rescue(i));
+            }
+            if !s.afloat(i)
+                || r.classes[r.ships[i].class].screen
+                || now < *prev
+                || !(active || policy == "Helm" || (history && i == m.combs))
+            {
+                continue;
+            }
+            let at = s.ships[i].body.at;
+            let nearest = s
+                .fish
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| {
+                    f.seen
+                        && f.left > 0.0
+                        && now
+                            >= f.since
+                                + if late {
+                                    45
+                                } else if history {
+                                    30
+                                } else {
+                                    10
+                                }
+                        && (at - f.body.at).dot(f.body.way) > 0.0
+                })
+                .min_by(|(_, a), (_, b)| a.body.at.to(at).total_cmp(&b.body.at.to(at)))
+                .map(|(k, _)| k);
+            if let Some(k) = nearest {
+                if s.order(0, Order::Helm(i, k)) {
+                    *prev = now + 100;
+                }
+            }
+        }
+        let want = s.haste(0);
+        for _ in 0..5 {
+            s.step();
+            pace = want.min(pace + 0.4);
+            real += 1.0 / pace;
+        }
+    }
+    let p = s.passage.as_ref().unwrap();
+    let [home, escorts, men, saved] = s.home(0);
+    let pct = |b: bool| if b { 100.0 } else { 0.0 };
+    [
+        pct(p.found != 0),
+        pct(p.checked),
+        pct(home == 0),
+        pct(home == 1),
+        pct(home == 2),
+        escorts as f32,
+        men as f32,
+        saved as f32,
+        s.events
+            .iter()
+            .filter(|e| e.what == What::Torpedoed)
+            .count() as f32,
+        real / 60.0,
+    ]
 }

@@ -70,14 +70,17 @@ impl Sea {
             let Some((at, way, _, high)) = self.raid_at(n) else {
                 continue;
             };
-            let far = self.nearest_group(side, at).map_or(f32::MAX, |g| g.1);
+            let nearest = self.nearest_group(side, at);
+            let far = nearest.map_or(f32::MAX, |g| g.1);
             let reach = if high > 1.0 {
                 r.radar.high
             } else {
                 r.radar.low
             };
             let look = self.flights.iter().any(|f| {
-                f.side == side && f.stand == Stand::Air && f.body.at.to(at) < r.radar.look
+                f.side == side
+                    && f.stand == Stand::Air
+                    && f.body.at.to(at) < r.radar.look * self.look(f.body.at).min(self.look(at))
             });
             let c = match known {
                 Some(c) => c,
@@ -90,7 +93,10 @@ impl Sea {
                 k.seen = self.tick;
             }
             let age = self.tick - k.since;
-            let level = if far < r.radar.near || look {
+            let level = if far
+                < r.radar.near * nearest.map_or(1.0, |(g, _)| self.look(self.middle(g)))
+                || look
+            {
                 3
             } else if age > r.radar.sure {
                 2
@@ -129,11 +135,11 @@ impl Sea {
             }
             Craft::Boat => {
                 let sees = r.sees(self.tick) * 1.15;
-                let near = self
-                    .ships
-                    .iter()
-                    .enumerate()
-                    .any(|(s, q)| q.side == side && self.afloat(s) && q.body.at.to(at) < sees);
+                let near = self.ships.iter().enumerate().any(|(s, q)| {
+                    q.side == side
+                        && self.afloat(s)
+                        && q.body.at.to(at) < sees * self.look(q.body.at)
+                });
                 if !near && known.is_none() {
                     return;
                 }

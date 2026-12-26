@@ -6,6 +6,7 @@ use super::{Fate, Fish, Flight, Of, Phase, Sea, Stand, Task, What};
 
 /// Km from the ships at which a raid comes into being, and at which it is forgotten.
 const FAR: f32 = 112.0;
+const TARGET_RANGE: f32 = 25.0;
 const MINUTE: f32 = 1.0 / 60.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -32,13 +33,23 @@ pub struct Raider {
     /// It has done what it came for, or was driven off.
     pub away: u32,
     pub gone: bool,
+    pub circling: u32,
 }
 
 impl Sea {
     pub(super) fn send(&mut self) {
         for n in 0..self.raids.len() {
             if self.raids[n].phase == Phase::Waits(self.tick) {
-                self.launch(n);
+                if self
+                    .passage
+                    .as_ref()
+                    .is_some_and(|p| p.found == 0 || p.lost)
+                    && self.rules.sent[n].sort == Sort::Raid
+                {
+                    self.raids[n].phase = Phase::Done;
+                } else {
+                    self.launch(n);
+                }
             }
         }
         if self.tick.is_multiple_of(5) {
@@ -60,7 +71,16 @@ impl Sea {
                     .next()
             }
         };
-        g.filter(|g| !self.groups[*g].through)
+        g.filter(|g| {
+            !self.groups[*g].through
+                && (self.passage.is_none()
+                    || self.ships.iter().enumerate().any(|(i, ship)| {
+                        ship.group == *g
+                            && self.afloat(i)
+                            && !self.rules.classes[self.rules.ships[ship.row].class].screen
+                            && ship.body.at.to(self.middle(*g)) < TARGET_RANGE
+                    }))
+        })
     }
     fn deck_ship(&self, d: usize) -> Option<usize> {
         match self.rules.decks[self.decks[d].row].place {
@@ -211,6 +231,7 @@ impl Sea {
             fish,
             away: 0,
             gone: false,
+            circling: 0,
         });
         self.raiders.len() - 1
     }
@@ -326,15 +347,17 @@ impl Sea {
         self.raiders[i].fish = 0;
         self.raiders[i].away = self.tick + 260;
     }
-    /// The ship that a raider goes for: a deck if that is what it was sent for, else one of the nearest with cargo, and
-    /// now and then a warship.
+    fn obscured(&self, i: usize, s: usize) -> bool {
+        self.raiders[i].craft == Craft::Bomber && self.raining(self.ships[s].body.at)
+    }
+    /// Prefer the deck or a nearby ship with cargo.
     fn pick(&mut self, n: usize, i: usize) -> Option<usize> {
         let foe = 1 - self.raids[n].side;
         let at = self.raiders[i].body.at;
         if self.rules.sent[self.raids[n].row].aim == Aim::Decks {
             let decks: Vec<usize> = (0..self.decks.len())
                 .filter_map(|d| self.deck_ship(d))
-                .filter(|s| self.ships[*s].side == foe && self.afloat(*s))
+                .filter(|s| self.ships[*s].side == foe && self.afloat(*s) && !self.obscured(i, *s))
                 .collect();
             if !decks.is_empty() && self.rng.unit() < 0.7 {
                 return Some(decks[self.rng.below(decks.len())]);
@@ -342,11 +365,14 @@ impl Sea {
         }
         let mut near: Vec<(f32, usize)> = vec![];
         for s in 0..self.ships.len() {
-            if self.ships[s].side != foe || !self.afloat(s) {
+            if self.ships[s].side != foe || !self.afloat(s) || self.obscured(i, s) {
                 continue;
             }
             let class = &self.rules.classes[self.rules.ships[self.ships[s].row].class];
             let far = self.ships[s].body.at.to(at);
+            if self.passage.is_some() && (class.screen || far > TARGET_RANGE) {
+                continue;
+            }
             // Small and quick ships are poor targets.
             let worth = if self.cargo(s) > 0.0 {
                 0.0
@@ -461,12 +487,31 @@ impl Sea {
         }
         let raid = self.raiders[i].raid;
         let mut prey = self.raiders[i].prey;
-        if prey.is_none_or(|s| !self.afloat(s)) {
+        if prey.is_none_or(|s| !self.afloat(s) || self.obscured(i, s)) {
             prey = self.pick(raid, i);
             self.raiders[i].prey = prey;
         }
         let Some(s) = prey else {
-            self.raiders[i].away = self.tick + 200;
+            let obscured = self.weather.active > 0
+                && self.ships.iter().enumerate().any(|(s, ship)| {
+                    ship.side == foe
+                        && self.afloat(s)
+                        && !r.classes[r.ships[ship.row].class].screen
+                        && ship.body.at.to(at) <= TARGET_RANGE
+                        && self.obscured(i, s)
+                });
+            let q = &mut self.raiders[i];
+            if q.craft == Craft::Bomber && r.rain.circle > 0 && obscured {
+                if q.circling == 0 {
+                    q.circling = self.tick + r.rain.circle;
+                }
+                if self.tick < q.circling {
+                    q.body.steer(q.body.way.right(), r.air.turn, 3.0);
+                    q.body.go();
+                    return;
+                }
+            }
+            q.away = self.tick + 200;
             return;
         };
         let far = self.ships[s].body.at.to(at);
@@ -482,13 +527,19 @@ impl Sea {
             if far < r.torpedo.drop + r.torpedo.early * flak {
                 let blind = self.hidden(at, self.ships[s].body.at);
                 let blind = if blind { r.smoke.wrong } else { 1.0 };
-                let wide = self.slip(r.torpedo.wrong * blind * (1.0 + self.raiders[i].shaken));
+                let rain = if self.raining(self.ships[s].body.at) {
+                    r.rain.wrong
+                } else {
+                    1.0
+                };
+                let wide =
+                    self.slip(r.torpedo.wrong * blind * rain * (1.0 + self.raiders[i].shaken));
                 self.drop(i, r.torpedo.air, wide);
                 self.raiders[i].away = self.tick + 150;
             }
         } else {
             // Down in the last part of the way.
-            if far < 3.5 {
+            if far < 3.5 && r.mission.is_none() {
                 let want = 0.35 + far * 0.5;
                 q.high += (want - q.high).clamp(-0.07, 0.0);
             }

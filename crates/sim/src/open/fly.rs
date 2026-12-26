@@ -141,10 +141,17 @@ impl Sea {
         let own = self.flights[f].row.is_some();
         if own {
             let fights = self.flights[f].fights;
+            let reserve = r.mission.as_ref().map_or(r.deck.home, |m| {
+                let q = &self.flights[f];
+                m.reserve
+                    + q.deck
+                        .and_then(|d| self.deck_at(d))
+                        .map_or(0.0, |d| d.0.to(q.body.at) / kind.speed / 60.0)
+            });
             let q = &mut self.flights[f];
             q.fuel -= MINUTE * if fights { 3.0 } else { 1.0 };
             // They come home in time by themselves, whatever they were told.
-            if q.fuel < r.deck.home || q.rounds < 0.1 {
+            if q.fuel < reserve || q.rounds < 0.1 {
                 q.task = Task::Home;
             }
             if q.fuel <= 0.0 {
@@ -347,7 +354,7 @@ impl Sea {
         let far = to.len();
         p.side != q.side
             && p.stand == Stand::Air
-            && far < a.reach
+            && far < a.reach * self.look(q.body.at).min(self.look(p.body.at))
             && (q.high - p.high).abs() < a.level
             && (far < 0.25 || to.dot(q.body.way) > 0.4 * far)
     }

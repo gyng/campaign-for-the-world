@@ -16,6 +16,8 @@ pub struct Views {
     pub decks: Vec<f32>,
     pub hud: Vec<f32>,
     pub events: Vec<f32>,
+    pub passage: Vec<f32>,
+    pub squalls: Vec<f32>,
     /// Events that the page has had.
     told: usize,
 }
@@ -29,6 +31,34 @@ impl Views {
     pub fn fill(&mut self, sea: &Sea, side: usize) {
         let r = &sea.rules;
         let knots = 1.0 / super::data::KNOT;
+        self.passage.clear();
+        if let (Some(p), Some(m)) = (&sea.passage, &r.mission) {
+            self.passage.extend(sea.home(side).map(|n| n as f32));
+            self.passage.extend([
+                p.checked as u8 as f32,
+                p.retired as u8 as f32,
+                p.direct as u8 as f32,
+                p.launch as f32,
+                p.fix.x,
+                p.fix.y,
+                (sea.groups[m.group].next < m.turn && !p.direct) as u8 as f32,
+                (sea.tick >= m.report && sea.tick < m.dawn && !p.direct && !p.checked) as u8 as f32,
+            ]);
+            for c in &p.crew {
+                self.passage.extend([
+                    c.water as f32,
+                    c.until as f32,
+                    c.aboard as f32,
+                    c.helm.map_or(0, |t| t.until) as f32,
+                ]);
+            }
+        }
+        let w = &sea.weather;
+        self.squalls.clear();
+        for (at, radius) in w.squalls() {
+            self.squalls
+                .extend([at.x, at.y, radius, w.strength, w.wind.x, w.wind.y]);
+        }
         self.ships.clear();
         for (i, s) in sea.ships.iter().enumerate() {
             let class = &r.classes[r.ships[s.row].class];
@@ -49,6 +79,7 @@ impl Views {
                 s.asks.saturating_sub(sea.tick) as f32,
                 s.coast as u32 as f32,
                 s.hunts.map_or(NONE, |h| h.0 as f32),
+                (sea.afloat(i) && sea.raining(s.body.at)) as u8 as f32,
             ]);
         }
         self.contacts.clear();
@@ -285,6 +316,7 @@ impl Views {
             sea.star.map_or(0.0, |s| s.0.x),
             sea.star.map_or(0.0, |s| s.0.y),
             sea.pots[side] as f32,
+            w.cloud,
         ]);
         for s in sea.smoke.iter().filter(|s| s.2 > sea.tick) {
             let left = (s.2 - sea.tick) as f32;
@@ -313,6 +345,18 @@ impl Sea {
     pub fn haste(&self, side: usize) -> f32 {
         const EMPTY: f32 = 600.0;
         let mut pace = EMPTY;
+        if let Some(m) = &self.rules.mission {
+            pace = if self.tick < m.search { 95.0 } else { 260.0 };
+            if self.tick < 900
+                || (m.report..m.report + 900).contains(&self.tick)
+                || (m.search..m.search + 1800).contains(&self.tick)
+            {
+                pace = 15.0;
+            }
+            if self.live(side).next().is_some() {
+                return 3.0;
+            }
+        }
         let gap = |at: super::V| self.nearest_group(side, at).map_or(f32::MAX, |g| g.1);
         if self.live(side).any(|f| gap(f.body.at) < 7.0) {
             return 7.0;
@@ -414,11 +458,12 @@ pub fn catalog(sea: &Sea) -> String {
     let _ = write!(o, ",\"classes\":{}", list(classes.collect()));
     let ships = r.ships.iter().map(|s| {
         format!(
-            "{{\"key\":{},\"name\":{},\"class\":{},\"group\":{},\"cargo\":{},\"fuel\":{}}}",
+            "{{\"key\":{},\"name\":{},\"class\":{},\"group\":{},\"crew\":{},\"cargo\":{},\"fuel\":{}}}",
             quote(&s.key),
             quote(&s.name),
             s.class,
             s.group,
+            s.crew,
             s.cargo,
             s.fuel
         )
@@ -446,9 +491,10 @@ pub fn catalog(sea: &Sea) -> String {
             Arm::Torpedo => "torpedo",
         };
         format!(
-            "{{\"name\":{},\"model\":{},\"arm\":\"{arm}\"}}",
+            "{{\"name\":{},\"model\":{},\"speed\":{},\"arm\":\"{arm}\"}}",
             quote(&a.name),
-            quote(&a.model)
+            quote(&a.model),
+            a.speed
         )
     });
     let _ = write!(o, ",\"aircraft\":{}", list(craft.collect()));

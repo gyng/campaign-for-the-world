@@ -1,0 +1,153 @@
+# Add 24 hours on 10 Dec. Estimates of entry at 112 km, not attack times.
+# Counts follow the Japanese table in Battle Summary 14 App F.
+# No I-65 attack. No spent Genzan bombers or premature Mihoro salvo.
+# The second pass is a proxy: the engine creates eight fresh aircraft.
+
+[raid.mihoro]
+# estimate
+at = "34:53"
+# estimate
+late = 4
+side = 1
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "nellbomb"
+count = 8
+# estimate
+aside = 0
+
+[raid.genzan]
+# estimate
+at = "35:16"
+# estimate
+late = 4
+side = 1
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "nellfish"
+# estimated split
+count = 8
+# estimate
+aside = -1
+
+[raid.genzanb]
+# estimate
+at = "35:25"
+# estimate
+late = 2
+side = 1
+# estimate
+after = "genzan"
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "nellfish"
+# estimated split
+count = 8
+# estimate
+aside = -1
+
+[raid.returnpass]
+# estimate
+at = "35:35"
+# estimate
+late = 2
+side = 1
+# estimate
+after = "mihoro"
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "nellbomb"
+count = 8
+# estimate
+aside = 0
+
+[raid.mihorot]
+# estimate
+at = "35:35"
+# estimate
+late = 4
+side = 1
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "nellfish"
+# estimated split
+count = 6
+# estimate
+aside = 1
+
+[raid.kanoya]
+# estimate
+at = "35:55"
+# estimate
+late = 4
+side = 1
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "betty"
+# estimated split
+count = 9
+# estimate
+aside = -1
+
+[raid.kanoyab]
+# estimate
+at = "35:56"
+# estimate
+late = 2
+side = 1
+# estimate
+after = "kanoya"
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "betty"
+# estimated split
+count = 8
+# estimate
+aside = 1
+
+[raid.kanoyac]
+# estimate
+at = "35:59"
+# estimate
+late = 2
+side = 1
+# estimate
+after = "kanoya"
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "betty"
+# estimated split
+count = 9
+# estimate
+aside = 1
+
+[raid.last]
+# estimate
+at = "36:22"
+# estimate
+late = 4
+side = 1
+aim = "convoy"
+# estimate, bearing only
+from = [10.8, 106.7]
+aircraft = "nellheavy"
+count = 9
+# estimate
+aside = 0
+
+[submarine.i58]
+name = "I-58"
+# estimate, ahead of contact
+at = "26:01"
+# estimate
+late = 8
+side = 1
+aim = "convoy"

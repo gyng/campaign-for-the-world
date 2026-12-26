@@ -1,0 +1,96 @@
+[war]
+name = "Force Z"
+from = "1941-12-09"
+start = "17:40"
+# nominal planning horizon, 11 Dec
+end = "54:00"
+# estimate
+dusk = "18:00"
+# estimate
+dark = "18:25"
+# estimate
+north = 11.5
+# estimate
+west = 99.5
+# estimate
+lat = 111.1
+# estimate
+lon = 110.7
+# estimate
+size = [920, 1240]
+# estimate, eastern approaches
+goal = [1.28, 104.10]
+# estimate
+within = 6
+sides = ["Britain and Australia", "Japan"]
+# Plain colours
+flags = ["commonwealth", "japanese"]
+
+[coast.malaya]
+name = "Malaya"
+# Estimated schematic coastline. No navigational use.
+points = [
+ [11.5,99.5], [11.5,99.85], [9.2,99.9], [7.2,100.6], [6.86,101.3],
+ [6.2,102.3], [5.5,102.9], [4.8,103.45], [3.8,103.38], [3.0,103.45],
+ [2.4,103.84], [1.55,104.27], [1.37,104.24], [1.5,103.7], [1.3,103.45],
+ [2.9,101.25], [4.0,100.6], [5.5,100.3], [6.5,99.5],
+]
+[coast.singapore]
+name = "Singapore"
+# estimate
+points = [[1.44,103.73],[1.42,103.88],[1.32,104.02],[1.22,103.7],[1.34,103.63]]
+[coast.tioman]
+name = "Tioman"
+# estimate
+points = [[2.92,104.15],[2.8,104.22],[2.7,104.15],[2.84,104.1]]
+[coast.anambas]
+name = "Anambas"
+# estimated island envelope
+points = [[3.4,105.6],[3.35,106.3],[2.85,106.4],[2.58,105.7]]
+[coast.indochina]
+name = "French Indochina"
+# estimate
+points = [[11.5,104.8],[8.6,104.85],[9.5,106.5],[10.4,107.1],[10.6,108.0],[11.5,108.0]]
+[shore]
+# estimate
+path = [[4.4,103.6],[3.8,103.56],[3.1,103.59],[2.48,104.02],[1.5,104.39],[1.28,104.25]]
+[place.kuantan]
+name = "Kuantan"
+# estimate
+at = [3.81,103.34]
+[place.singora]
+name = "Singora"
+# estimate
+at = [7.2,100.6]
+[place.kota]
+name = "Kota Bharu"
+# estimate
+at = [6.13,102.24]
+[place.base]
+name = "Sembawang"
+# estimate
+at = [1.42,103.81]
+
+[mission]
+group = "convoy"
+turn = 1
+direct = [[3.5,104.65],[1.48,104.5],[1.28,104.26]]
+report = "23:35"
+inspect = [3.83,103.61]
+radius = 5
+dawn = "30:00"
+search = "34:15"
+retry = 2700
+chance = 0.81
+second = 0.6
+combs = "repulse"
+early = 0.14
+bypass = 0.19
+hear = 0.38
+delay = 1680
+reach = 65
+reserve = 8
+rescue = 12600
+rate = 12
+history = "35:58"
+call = "34:20"
