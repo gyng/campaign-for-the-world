@@ -48,7 +48,8 @@ To add one:
 2. If that does not do, put it together. Give it a `make` in `art/sfx/cues.json`: parts of other takes and noise, laid over each other as `tools/foley.mjs` explains. It costs nothing. The takes in `art/sfx/raw` are not in git, so copy them from another working copy.
 3. Only then buy it: a cue with a `text`, then `node tools/sfx.mjs render CUE` with `ELEVENLABS_API_KEY` set. It stops when 20,000 credits are left. A `wish` is the text for a sound that is put together now and would be better bought.
 4. `node tools/sfx.mjs pack CUE` makes the file in `web/public/sfx` and says how long and how loud it is. Listen to it, and to a loop at least three times round.
-5. Say when it plays:
+5. `node tools/soundmanifest.mjs` writes down where each sound comes from in `art/sfx/manifest.json`: maker, tool, prompt or words, voice, edits, day and checksum. A test fails while a sound is missing there or has changed. A take made with another tool gets its facts in `art/sfx/outside.json` first.
+6. Say when it plays:
    - an event: a row in `MAP` or `BANG`,
    - the gun of a model: `GUNS` in `web/src/data/heard.ts`, the engine of an aircraft: `ENGINES`, and of a tank or lorry: `DRIVES`. A heavy bomber that comes in numbers gets a row in `STREAMS`. Which models an army has is in `forces.toml` of its country, so no code names a campaign,
    - animals that run and feed: `BEASTS`, by the name of their `man`,
@@ -58,6 +59,10 @@ To add one:
    - something that only the picture knows of, like a bomb from an aircraft: `ALOFT`, told through `heard`.
 
 `Sound` fades each one with distance and lets only a few play at once.
+
+## Effects
+
+The page draws the state of the war, not its events. What an event looks like is a row in `BLOWS` of `web/src/render/aftermath.ts`. `node --test tools/tests/effects.test.mjs` names every event that has no row there and no reason in the test. Time in that file runs with the war, so use `later` and `burn` and not `setTimeout`. Bridges and houses that come down have no event: `audio/wreckage.ts` finds them for the picture and for the sound.
 
 ## Two players
 
@@ -99,6 +104,7 @@ To add one:
 - `crates/sim` is the war itself. The same seed and orders always give the same war, which is also how saves work. `command.rs` is all a player can do, `view.rs` is all a player can see, `catalog.rs` the names and numbers that never change, `staff.rs` does the drudge work, and `brain.rs` is the computer's general.
 - `crates/wasm` is the thin layer for the browser, and `crates/cli` plays wars without one.
 - `web/src/sim` talks to the sim, `render` draws the table, `ui` is React over it, `input` is mouse and keys, `audio` is sound.
+- `crates/sim/src/open/` is the battle on the open sea, a second sim beside the one with hexes: `sail.rs` moves ships, `fly.rs` aircraft, `raid.rs` attacks, `know.rs` what each side sees, `staff.rs` the officers who act when nobody does. Its numbers are in `data/pedestal/`. The page for it is `web/src/sea/`; `ear.ts` plays its sounds and `talk.ts` decides who speaks. `cna sea 60` plays sixty days with several kinds of captain and prints how much got through.
 - `look` in a theatre's `theatre.toml` picks a land in one of the `page/look.toml` files: soils, fields, woods, houses and seasons. `render/land/rivers.ts` turns rows of river hexes into water with bridges, and `render/plants.ts` plants the trees. Their shapes are in `render/land/flora.ts`: tufts of leaves, cut from the picture that `leaves.ts` draws, over a dark heart. `blow()` in `land/stand.ts` sways whatever has leaves; shadows keep still on purpose. `render/quality.ts` holds the levels of quality, and guesses one from the name of the graphics card; each patch is in random order, so a stand draws fewer by lowering its count.
 - `[heights]` in a country's `map.toml` has a letter for each hex, from the ground up, and `render/bake.ts` builds the hills from them. Without it the page makes hills from the terrain. They are only drawn: the rules go by the terrain.
 - `bare = true` for a town is a height with no houses. `days` in a campaign's `[scenario]` row changes how long its stages are. `ruin 0.9 centre` in an event lays a town in ruins.

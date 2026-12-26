@@ -23,7 +23,9 @@ import { Dogfight, type Plane, type Pose, type Spot, glide, wrap } from "./dogfi
 import { airOf } from "./forces.ts";
 import type { Fx } from "./fx.ts";
 import type { Ground } from "./ground.ts";
+import { scorches } from "./combat.ts";
 import { townReach } from "./land/bake.ts";
+import { dice } from "./noise.ts";
 
 export const JOBS = ["cover", "strike", "roads", "ports", "sea", "recon"] as const;
 /** Transports with supplies for a drop zone are no job of the player's wings. */
@@ -135,6 +137,8 @@ const [PARKED, EACH, PARKS] = [6, 25, 34];
 const SMALLER = 0.36;
 /** Hexes beyond the edge of the map where aircraft from a field out there come into sight. */
 const BEYOND = 2;
+/** Craters on a field that is hardly fit to use, and on all fields together. */
+const [CRATERS, MOST] = [9, 240];
 const pick = <T>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 const off = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -149,6 +153,11 @@ export class Flights {
     "ju52",
     "chute",
   ]);
+  /** Drawn from how fit each field is, so they are there after a save is loaded and go as they are filled in. */
+  private craters = scorches(MOST);
+  private dug = "";
+  /** Told where an aircraft came down on land. */
+  crashed: (x: number, z: number) => void = () => {};
   private chutes: { x: number; y: number; z: number }[] = [];
   private flights: Flight[] = [];
   private at = new THREE.Object3D();
@@ -208,6 +217,7 @@ export class Flights {
     [this.session, this.ground, this.fx, this.convoys] = [session, ground, fx, convoys];
     this.grid = new Grid(session.catalog);
     this.group = this.crowd.group;
+    this.group.add(this.craters);
     this.at.rotation.order = "YZX";
     this.own = this.ours();
     this.reset();
@@ -317,7 +327,11 @@ export class Flights {
       this.brawl(dt, far, scale);
       this.limp(dt);
     }
-    if (far < PARKS) this.park(METRE * SMALLER);
+    this.craters.visible = far < PARKS;
+    if (far < PARKS) {
+      this.park();
+      this.dig();
+    }
     for (const f of this.flights)
       if (f.goal) for (const p of f.planes) this.draw(p, f.side, scale, mark, f.job);
     for (const l of this.limping) this.draw(l.plane, l.side, scale, mark);
@@ -333,7 +347,7 @@ export class Flights {
     return wings < 0.15 ? 0 : Math.ceil(wings);
   }
   /** Where aircraft stand beside a town: the nearest dry and level place past its houses that no road crosses, or else a slope. */
-  private apron({ x, z, hex }: Airfield, scale: number): [number, number] | null {
+  private rows({ x, z, hex }: Airfield, scale: number): [number, number] | null {
     const { ground, session } = this;
     const town = session.towns.findIndex((t) => t.hex === hex);
     const past = townReach(Math.min(session.catalog.towns[town].size, 4)) * 1.2 + scale * 14;
@@ -358,29 +372,68 @@ export class Flights {
     }
     return best && [best[0] - scale * 16, best[1]];
   }
+  /** Where aircraft stand, for the field in this place of the list. */
+  apron(row: number): [number, number] | null {
+    const f = this.session.airfields[row];
+    if (!f || f.hex < 0) return null;
+    let stand = this.stands.get(f.row);
+    if (stand === undefined) this.stands.set(f.row, (stand = this.rows(f, METRE * SMALLER)));
+    return stand;
+  }
+  /** How aircraft `i` stands there: three in a row, one row behind the other. */
+  parked(row: number, i: number): THREE.Matrix4 | null {
+    const stand = this.apron(row);
+    return stand && this.berth(stand, i).clone();
+  }
+  private berth([sx, sz]: [number, number], i: number) {
+    const { at, ground } = this;
+    const scale = METRE * SMALLER;
+    const [x, z] = [sx + (i % 3) * scale * 16, sz + Math.floor(i / 3) * scale * 15];
+    at.position.set(x, ground.height(x, z) + scale * 1.2, z);
+    at.rotation.set(0, 1.2, 0);
+    at.scale.setScalar(scale);
+    at.updateMatrix();
+    return at.matrix;
+  }
+  /** Craters on the fields that were bombed. */
+  private dig() {
+    const { session, ground, craters, at } = this;
+    const many = session.airfields.map((f) => (f.hex < 0 ? 0 : Math.round((1 - f.fit) * CRATERS)));
+    const key = many.join();
+    if (key === this.dug) return;
+    this.dug = key;
+    let n = 0;
+    many.forEach((count, row) => {
+      const stand = count > 0 && this.apron(row);
+      if (!stand) return;
+      // The same ones each time, so that only the last go or come.
+      const roll = dice(row + 40);
+      const scale = METRE * SMALLER;
+      for (let i = 0; i < count && n < MOST; i++) {
+        const [x, z] = [stand[0] + (roll() * 3 - 0.5) * scale * 16, stand[1] + (roll() * 3 - 1) * scale * 15];
+        at.position.set(x, ground.height(x, z) + 0.006, z);
+        at.rotation.set(0, 0, 0);
+        at.scale.set(0.05 + roll() * 0.04, 1, 0.05 + roll() * 0.03);
+        at.updateMatrix();
+        craters.setMatrixAt(n++, at.matrix);
+      }
+    });
+    craters.count = n;
+    craters.instanceMatrix.needsUpdate = true;
+  }
   /** Some of those on each field, in two rows beside its town. */
-  private park(scale: number) {
-    const { session, ground, at, crowd } = this;
+  private park() {
+    const { session, crowd } = this;
     const { theatre } = session;
-    for (const f of session.airfields) {
-      if (f.hex < 0) continue;
-      let stand = this.stands.get(f.row);
-      if (stand === undefined) this.stands.set(f.row, (stand = this.apron(f, scale)));
+    for (const [n, f] of session.airfields.entries()) {
+      const stand = this.apron(n);
       if (!stand) continue;
       const kinds = airOf(theatre.nations[f.side], theatre, today(session));
       const row = [
         ...Array<ModelName>(Math.min(Math.ceil(f.fighters / EACH), PARKED / 2)).fill(kinds.fighter),
         ...Array<ModelName>(Math.min(Math.ceil(f.bombers / EACH), PARKED / 2)).fill(kinds.bomber),
       ];
-      row.forEach((model, i) => {
-        const [x, z] = [stand[0] + (i % 3) * scale * 16, stand[1] + (i > 2 ? scale * 15 : 0)];
-        const y = ground.height(x, z);
-        at.position.set(x, y + scale * 1.2, z);
-        at.rotation.set(0, 1.2, 0);
-        at.scale.setScalar(scale);
-        at.updateMatrix();
-        crowd.put(model, at.matrix, PAINT[theatre.nations[f.side]]);
-      });
+      row.forEach((model, i) => crowd.put(model, this.berth(stand, i), PAINT[theatre.nations[f.side]]));
     }
   }
   private launch(f: Flight) {
@@ -562,6 +615,7 @@ export class Flights {
         this.fx.add("flash", p.x, ground + 0.08, p.z, 1.2);
         this.fx.add(ground > 0.001 ? "earth" : "splash", p.x, ground + 0.05, p.z, 1.3);
         for (let i = 0; i < 4; i++) this.fx.add("smoke", p.x, ground + 0.1, p.z, 1.5);
+        this.crashed(p.x, p.z);
         continue;
       }
       if ((l.puff -= dt) > 0) continue;

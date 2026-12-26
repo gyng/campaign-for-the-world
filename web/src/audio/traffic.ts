@@ -1,11 +1,12 @@
 // The units' own wireless net: who sends what, and when. Every message is true of the unit that sends it.
 import { fits, type Line, voicesOf } from "../data/barks.ts";
+import { BESIDE as SECOND } from "../data/officers.ts";
 import { type Report, TRAFFIC } from "../data/traffic.ts";
 import type { Battle, GameEvent, Session, Unit } from "../sim/session.ts";
 import type { Barks, Spoken } from "./barks.ts";
 import { placeOf } from "./place.ts";
 import type { Air } from "./radio.ts";
-import type { Sound } from "./sound.ts";
+import { ARMOUR, type Sound } from "./sound.ts";
 
 /** What goes first when several want to send. */
 const WEIGHT: Record<Report, number> = {
@@ -20,6 +21,9 @@ const WEIGHT: Record<Report, number> = {
   noFuel: 5,
   losses: 4,
   contact: 6,
+  held: 6,
+  again: 6,
+  tanks: 7,
   heavy: 3,
   relieved: 3,
   arrived: 3,
@@ -43,6 +47,8 @@ const TOLL = 0.12;
 const BESIDE = 1.3;
 const LOUD = 0.75;
 const FIGHTS = ["attacking", "defending"];
+/** What is said when a fight begins. */
+const MEETS: Report[] = ["contact", "held", "again", "tanks"];
 const EVENTS: Record<string, Report> = {
   noFuel: "noFuel",
   noAmmo: "noAmmo",
@@ -81,7 +87,7 @@ export class Traffic {
     this.session = session;
     this.sound = sound;
     this.barks = barks;
-    barks.held = () => this.stop !== null || this.waiting.some((w) => w.what === "contact");
+    barks.held = () => this.stop !== null || this.waiting.some((w) => MEETS.includes(w.what));
   }
 
   private voice(u: Unit) {
@@ -99,7 +105,7 @@ export class Traffic {
     if (!u || u.side !== this.session.side || this.quiet || this.volume === 0) return false;
     if (!TRAFFIC[this.voice(u)]) return false;
     // Whoever has just met the enemy says so, even in the middle of something else.
-    if (what !== "contact" && this.since(`${u.id}`) < UNIT_REST) return false;
+    if (!MEETS.includes(what) && this.since(`${u.id}`) < UNIT_REST) return false;
     if (this.since(`${u.id}-${what}`) < REPORT_REST || !this.line(u, what)) return false;
     if (!this.waiting.some((w) => w.unit === u.id && w.what === what))
       this.waiting.push({ unit: u.id, what, until: this.now + FRESH });
@@ -109,8 +115,10 @@ export class Traffic {
   private line(u: Unit, what: Report): [file: string, line: Line] | null {
     const voice = this.voice(u);
     const place = placeOf(this.session);
-    const list = TRAFFIC[voice][what]
-      .map((line, i): [string, Line] => [`${voice}-${what}-${i + 1}`, line])
+    const list = [voice, SECOND[voice]]
+      .flatMap((who) =>
+        (TRAFFIC[who]?.[what] ?? []).map((line, i): [string, Line] => [`${who}-${what}-${i + 1}`, line]),
+      )
       .filter(([file, line]) => fits(line, place) && this.since(file) > LINE_REST);
     return list[(Math.random() * list.length) | 0] ?? null;
   }
@@ -213,6 +221,21 @@ export class Traffic {
     const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + 2 * Math.PI) - a);
     return angles.length > 2 && Math.max(...gaps) < Math.PI;
   }
+  /** Enemy tanks beside the unit, where it can see them. */
+  private tanks(u: Unit) {
+    const { units } = this.session;
+    return [...units.values()].some(
+      (f) => f.side !== u.side && f.seen && f.arm === ARMOUR && apart(f, u) < BESIDE,
+    );
+  }
+  /** What a unit says when a fight begins: the most particular thing that is true, if it has words for it. */
+  private meets(u: Unit, before: boolean) {
+    const defends = this.state(u) === "defending";
+    if (defends && this.tanks(u) && this.ask(u, "tanks")) return true;
+    if (defends && before && this.ask(u, "again")) return true;
+    if (defends && Math.random() < 0.35 && this.ask(u, "held")) return true;
+    return this.ask(u, "contact");
+  }
   /** Whether a message that had to wait is still true. */
   private holds({ unit, what }: Wait) {
     const u = this.session.units.get(unit);
@@ -220,6 +243,8 @@ export class Traffic {
     const [state, fights] = [this.state(u), FIGHTS.includes(this.state(u))];
     if (what === "surrounded") return this.surrounded(u);
     if (what === "contact" || what === "heavy" || what === "desperate") return fights;
+    if (what === "held" || what === "again") return state === "defending";
+    if (what === "tanks") return state === "defending" && this.tanks(u);
     if (what === "moving") return state === "moving";
     if (what === "status") return state === "resting" && !this.session.battles.length;
     if (what === "relieved") return !fights;
@@ -244,7 +269,7 @@ export class Traffic {
       k.strength = Math.max(k.strength, u.strength);
       if (fights && !FIGHTS.includes(was)) {
         // The alarm has just rung, and this says why.
-        if (this.ask(u, "contact") && this.sound.alarming) this.due = 0;
+        if (this.meets(u, k.pressed) && this.sound.alarming) this.due = 0;
       } else if (state === "moving" && was !== state) this.ask(u, "moving");
       else if (k.pressed && state === "resting" && was === "defending" && this.ask(u, "relieved"))
         k.pressed = false;

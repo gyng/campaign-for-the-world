@@ -57,7 +57,9 @@ function spend(what, cost) {
   if (total() > BUDGET - 200) throw Error("Stopped at the budget");
 }
 
+/** The voices in officers.ts were made elsewhere, and are never bought here. */
 const lines = Object.entries(SCRIPT)
+  .filter(([voice]) => plan.voices[voice])
   .flatMap(([voice, script]) =>
     Object.entries(script).flatMap(([situation, list]) =>
       list.map(([text], i) => {

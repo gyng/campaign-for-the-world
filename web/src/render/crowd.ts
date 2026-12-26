@@ -151,21 +151,27 @@ function plated() {
 
 export class Crowd {
   readonly group = new THREE.Group();
-  private sets = new Map<ModelName, Set_>();
+  private sets = new Map<string, Set_>();
   private at = new THREE.Object3D();
   private tint = new THREE.Color();
   private most: number;
 
-  constructor(most: number, names: ModelName[]) {
+  /** `own` are shapes that only this crowd has, by name. Those without a coat of paint are ships. */
+  constructor(most: number, names: ModelName[], own: Record<string, THREE.BufferGeometry> = {}) {
     this.most = most;
+    const shapes: Record<string, THREE.BufferGeometry> = { ...MODELS, ...own };
     const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
     const paint = coated();
     const hull = plated();
-    for (const name of names) {
-      const painted = !!MODELS[name].getAttribute("paint");
+    for (const name of [...names, ...Object.keys(own)]) {
+      const painted = !!shapes[name].getAttribute("paint");
       // The buffers of one crowd are its own, so the shape is not shared with another.
-      const g = painted ? MODELS[name].clone() : MODELS[name];
-      const mesh = new THREE.InstancedMesh(g, painted ? paint : name in SHIPS ? hull : plain, most);
+      const g = painted ? shapes[name].clone() : shapes[name];
+      const mesh = new THREE.InstancedMesh(
+        g,
+        painted ? paint : name in SHIPS || name in own ? hull : plain,
+        most,
+      );
       let state: THREE.InstancedBufferAttribute | null = null;
       if (painted) {
         state = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
@@ -186,7 +192,7 @@ export class Crowd {
     for (const s of this.sets.values()) s.used = 0;
   }
   add(
-    name: ModelName,
+    name: ModelName | (string & {}),
     x: number,
     y: number,
     z: number,
@@ -201,7 +207,7 @@ export class Crowd {
     this.put(name, this.at.matrix, colour);
   }
   /** `state` is how far the barrel is back, in metres, or below zero how burnt it is. */
-  put(name: ModelName, matrix: THREE.Matrix4, colour: string | THREE.Color, state = 0) {
+  put(name: ModelName | (string & {}), matrix: THREE.Matrix4, colour: string | THREE.Color, state = 0) {
     const s = this.sets.get(name);
     if (!s || s.used >= this.most) return;
     s.mesh.setMatrixAt(s.used, matrix);

@@ -7,6 +7,7 @@ import { FROST, SKY, frosty, isDesert } from "../data/look.ts";
 import { DAYS, periodDays } from "../data/words.ts";
 import { Grid } from "../sim/hex.ts";
 import type { Desk } from "../ui/desk.ts";
+import { Aftermath } from "./aftermath.ts";
 import { Army } from "./army.ts";
 import { Camera } from "./camera.ts";
 import { Counters } from "./counters.ts";
@@ -100,6 +101,7 @@ export class World {
   readonly convoys: Convoys;
   readonly flights: Flights;
   private helis: Helis;
+  private aftermath: Aftermath;
   private plants: Plants;
   private overlay: Overlay;
   private labels: Labels;
@@ -152,7 +154,16 @@ export class World {
     this.vents = new Vents(session, this.ground, this.fx);
     this.convoys = new Convoys(session, this.ground, this.places.bay, this.fx, this.army.combat);
     this.flights = new Flights(session, this.ground, this.fx, this.convoys);
-    this.helis = new Helis(session, this.ground);
+    this.helis = new Helis(session, this.ground, this.fx);
+    this.aftermath = new Aftermath(
+      session,
+      this.ground,
+      this.fx,
+      this.army,
+      this.flights,
+      this.convoys,
+      this.helis,
+    );
     this.plants = new Plants(this.ground);
     this.flags = new Flags(session, this.ground);
     this.counters = new Counters(desk, this.ground, this.fx);
@@ -504,32 +515,10 @@ export class World {
   }
   private stood: [x: number, z: number, far: number] | null = null;
 
-  /** What blows up where the war says so: a mine under a wheel, or a dump that raiders got into. */
+  /** What the war says has happened, where it did. */
   show(e: GameEvent) {
-    const { combat } = this.army;
-    const { wars } = this.desk;
-    /** Nothing of this war blows up in the next. */
-    const later = (f: () => void, after: number) =>
-      setTimeout(() => {
-        if (wars === this.desk.wars) f();
-      }, after);
-    const bang = (after: number, spread: number, power: number) =>
-      later(() => {
-        const [x, z] = [e.x + (Math.random() - 0.5) * spread, e.z + (Math.random() - 0.5) * spread];
-        combat.burst(x, z, power);
-      }, after);
     if (e.type === "round" || e.type === "quit") this.army.scare(e);
-    if (e.type === "mines") for (const after of [0, 350, 900]) bang(after, 0.5, 1.5);
-    if ((e.type === "raid" && e.b === 1) || e.type === "dumpBlown") {
-      for (let i = 0; i < 6; i++) bang(i * 220, 0.45, 2);
-      for (let i = 0; i < 24; i++)
-        later(() => {
-          const [x, z] = [e.x + (Math.random() - 0.5) * 0.3, e.z + (Math.random() - 0.5) * 0.3];
-          const y = this.ground.height(x, z);
-          this.fx.add("fire", x, y + 0.04, z, 1.6);
-          this.fx.add("soot", x, y + 0.12, z, 1.6);
-        }, i * 200);
-    }
+    this.aftermath.show(e);
   }
 
   /** What makes a noise all the time, and where. */
@@ -715,6 +704,9 @@ export class World {
       this.army.reset();
       this.trains.reset();
       this.fx.reset();
+      this.convoys.reset();
+      this.helis.reset();
+      this.aftermath.reset();
     }
     this.war = this.desk.wars;
     this.army.focus = this.pip.followed;
@@ -729,6 +721,7 @@ export class World {
     this.convoys.update(running ? dt : 0, this.time, far);
     this.flights.update(running ? dt : 0, far);
     this.helis.update(running ? dt : 0, far);
+    this.aftermath.update(running ? dt * Math.sqrt(session.speed || 1) : 0, far, this.camera.target);
     this.counters.update(dt, far, this.army.units);
     this.overlay.update(this.time, far, this.camera.target);
     this.weather.update(running ? dt : dt * 0.15, this.camera, this.air, running);

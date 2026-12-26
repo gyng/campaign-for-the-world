@@ -1,6 +1,7 @@
 // What the men say, in their own language. `tools/barks.mjs` has them spoken, into public/barks.
 // A file is called voice-situation-number, so new lines go at the end of their list.
 
+import { OFFICERS } from "./officers.ts";
 import type { UnitKind } from "../sim/core.ts";
 
 /** Said on being picked, on orders, or when something happens. */
@@ -66,12 +67,12 @@ const GULF =
   /Two pounder|Bren|scarper|petrol|pub\?|rations|chute|apple|Germans|dropped us|bazooka|thirty cal|Jeep|canal|clips|bridge|filling station|flags|ditch|Christmas|booby|brew|Kettle|Awfully|Jolly|windmill|tree line|piano/i;
 /** What nobody could say in Germany in 1985, in any of the three languages: nor are there jokes in a war at home. */
 const FULDA =
-  /K rations|Christmas|filling station|dropped us|chute|apple|Germans|thirty cal|bazooka|Jeep|canal|clips|flags|Führerwagen|Tommy|Kameraden|Pak links|schneit|Dosen|Bett|махорка|Шагом|Ни шагу|Колодцы/i;
+  /month.s pay|Monatssold|K rations|Christmas|filling station|dropped us|chute|apple|Germans|thirty cal|bazooka|Jeep|canal|clips|flags|Führerwagen|Tommy|Kameraden|Pak links|schneit|Dosen|Bett|махорка|Шагом|Ни шагу|Колодцы/i;
 /** What a Soviet soldier would not have said in Afghanistan: words of 1941. */
 const AFGHAN = /махорка|Шагом|Ни шагу|Фриц|немц|танки горят|снег|За Родину|Ура/i;
 /** What nobody could say on Iwo Jima, where there were no streets, no canals and no jokes. */
 const IWO =
-  /K rations|Christmas|filling station|dropped us|chute|apple|Germans|Jeep|canal|bridge|flags|ditch|Off the road|windows|last step|minds|county|自転車|よく眠れる|橋|突撃する|飯にしよう/i;
+  /month.s pay|Monatssold|K rations|Christmas|filling station|dropped us|chute|apple|Germans|Jeep|canal|bridge|flags|ditch|Off the road|windows|last step|minds|county|自転車|よく眠れる|橋|突撃する|飯にしよう/i;
 /** What nobody could say in Western Australia in 1932, to or of an emu. */
 const WHEAT = /stretcher|good mates|leave anyone|Town.s ours|Tank.s dry|No horses|holes|Bayonets|buggered/i;
 /** What nobody could say in 1931, or in Canada. */
@@ -95,36 +96,30 @@ const VOICES = {
   soviet: ["ru1"],
   // The Indian National Army.
   ina: ["in1"],
-  // We have no Korean or Turkish voice, so these say nothing.
-  northkorean: ["none"],
-  // Nor a Finnish one.
-  finnish: ["none"],
-  // Nor a Spanish one.
-  argentine: ["none"],
-  // Nor a voice from Grenada or from Cuba.
-  grenadian: ["none"],
-  // Nor a French one.
-  french: ["none"],
-  // Nor a Greek one.
-  greek: ["none"],
-  // Nor an Arabic one, of any country.
-  iraqi: ["none"],
-  egyptian: ["none"],
-  syrian: ["none"],
-  saudi: ["none"],
-  kuwaiti: ["none"],
-  // Nor a Filipino one.
-  filipino: ["none"],
-  southkorean: ["none"],
-  turkish: ["none"],
-  // Our Chinese voice says "sir" and "brothers", as in the army of 1938. That does not fit the men of 1950.
-  volunteer: ["none"],
-  northvietnamese: ["none"],
+  northkorean: ["ko1"],
+  southkorean: ["ko1"],
+  finnish: ["fi1"],
+  french: ["fr1"],
+  // One voice in standard Arabic, which every one of these armies understands.
+  iraqi: ["ar1"],
+  egyptian: ["ar1"],
+  syrian: ["ar1"],
+  saudi: ["ar1"],
+  kuwaiti: ["ar1"],
+  // He speaks as in Hanoi, which does not fit the men of the south.
+  northvietnamese: ["vi1"],
   nlf: ["none"],
   southvietnamese: ["none"],
-  // Nor a voice in Pashto or Dari.
+  argentine: ["es1"],
+  // We have no Greek, Filipino or Turkish voice, nor one from Grenada or Cuba, nor in Pashto or Dari.
+  grenadian: ["none"],
+  greek: ["none"],
+  filipino: ["none"],
+  turkish: ["none"],
   mujahideen: ["none"],
   afghan: ["none"],
+  // Our Chinese voice says "sir" and "brothers", as in the army of 1938. That does not fit the men of 1950.
+  volunteer: ["none"],
   // They drum and they grunt, but not when asked.
   emu: ["none"],
 };
@@ -154,6 +149,7 @@ const SILENT: Script = {
 };
 export const BARKS: Record<string, Script> = {
   none: SILENT,
+  ...Object.fromEntries(Object.entries(OFFICERS).map(([voice, own]) => [voice, { ...SILENT, ...own }])),
   // A tank officer, dry and tired.
   de1: {
     picked: [

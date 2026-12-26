@@ -107,6 +107,79 @@ export const NAVAL = cue("naval", -12, 2);
 export const THUNDER = cue("thunder", -7, 4);
 export const SHIPS = cue("horn", -13);
 
+/** At sea, where ships and aircraft move freely. `sea/ear.ts` plays them. */
+export const SEA = {
+  /** A torpedo leaves its aircraft, and one that finds a hull. */
+  splash: cue("splash", -7),
+  hull: cue("hull", -1),
+  bells: cue("bells", -13),
+  whoop: cue("whoop", -13),
+  guns: cue("destroyer", -8),
+  pompom: cue("pompom", -10),
+  battleship: cue("battleship", -2),
+  asdic: cue("asdic", -13),
+  depth: cue("depth", -5),
+  star: cue("starshell", -9),
+  // Loops: a merchant ship and a destroyer from close by, fighters that circle.
+  steamer: cue("steamer", -14),
+  escort: cue("escort", -14),
+  fighters: cue("fighters", -13),
+};
+/** What the lookout shouts in The Narrows, played as recorded: no radio, no treatment. `at` is where a thing must be for the
+ * words to be true, in degrees from the bow, left below zero. */
+export const CALLS: Record<string, { file: string; at?: [number, number] }> = {
+  torpedoes: { file: "torpedoes.webm" },
+  raid: { file: "raid.webm", at: [-70, -20] },
+  high: { file: "high.webm" },
+  low: { file: "low.webm" },
+  behind: { file: "behind.webm" },
+  submarine: { file: "submarine.webm", at: [-80, -10] },
+  boats: { file: "boats.webm", at: [-20, 20] },
+  dry: { file: "dry.webm" },
+  malta: { file: "malta.webm" },
+};
+/** What the fighter pilots say to each other in The Narrows, played as recorded. `db` makes them equally loud. */
+export const PILOTS = [
+  { file: "sight-p1-1.webm", when: "sight", who: "p1", text: "Tally-ho! Bandits below us!", db: -2 },
+  {
+    file: "sight-p2-1.webm",
+    when: "sight",
+    who: "p2",
+    text: "I see them! Eighty-eights, a whole crowd of them!",
+    db: 0,
+  },
+  { file: "dive-p1-1.webm", when: "dive", who: "p1", text: "Going down now. Follow me in.", db: 2 },
+  { file: "fire-p2-1.webm", when: "fire", who: "p2", text: "I've hit him, he's smoking!", db: -1 },
+  { file: "fire-p3-1.webm", when: "fire", who: "p3", text: "He's breaking off, he's running for it!", db: 0 },
+  { file: "cover-p1-1.webm", when: "cover", who: "p1", text: "Bandits! Bandits above! Break, break!", db: 2 },
+  { file: "cover-p2-1.webm", when: "cover", who: "p2", text: "I can't shake him!", db: -2 },
+  { file: "cover-p3-1.webm", when: "cover", who: "p3", text: "He's on your tail! Turn, turn!", db: -3 },
+  {
+    file: "chase-p1-1.webm",
+    when: "chase",
+    who: "p1",
+    text: "Leave him, leave him! Get back to the ships!",
+    db: 5,
+  },
+  {
+    file: "low-p3-1.webm",
+    when: "low",
+    who: "p3",
+    text: "They're coming in with torpedoes! Right down on the water!",
+    db: -2,
+  },
+  { file: "lost-p1-1.webm", when: "lost", who: "p1", text: "Did anybody see him get out?", db: 6 },
+  { file: "idle-p1-1.webm", when: "idle", who: "p1", text: "Eyes open. They'll be back.", db: 10 },
+  {
+    file: "idle-p1-2.webm",
+    when: "idle",
+    who: "p1",
+    text: "Lovely morning, if you forget the rest of it.",
+    db: 19,
+  },
+  { file: "idle-p2-1.webm", when: "idle", who: "p2", text: "How much longer on this patrol?", db: 21 },
+  { file: "idle-p3-2.webm", when: "idle", who: "p3", text: "I could sleep standing up.", db: 14 },
+];
 /** Loops that are always running, most of them silent. `audio/sound.ts` sets how loud each is now. */
 export const BEDS = {
   wind: cue("wind", -16),

@@ -13,7 +13,8 @@ import type { ModelName } from "./models.ts";
 import { Raid } from "./raid.ts";
 
 export type Spot = { x: number; y: number; z: number };
-export type Round = "shot" | "bullet" | "shell";
+/** A rocket flies in an arc and a missile straight, and both trail smoke. */
+export type Round = "shot" | "bullet" | "shell" | "rocket" | "missile";
 type Flight = {
   round: Round;
   from: Spot;
@@ -24,6 +25,8 @@ type Flight = {
   side: number;
   size: number;
   hit?: () => void;
+  /** Seconds to the next puff of its smoke. */
+  puff: number;
 };
 type Wreck = {
   model: ModelName;
@@ -41,6 +44,31 @@ const SCARS = 140;
 /** Seconds that a wreck burns, smokes and stays. */
 const [BURNS, SMOKES, STAYS] = [9, 24, 46];
 const near = (r: number) => (Math.random() - 0.5) * 2 * r;
+/** Seconds between two puffs of smoke behind a rocket. */
+const PUFF = 0.04;
+
+/** Burnt patches on the ground, up to so many. */
+export function scorches(most: number) {
+  const disc = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+  const fade = Float32Array.from({ length: disc.getAttribute("position").count * 4 }, (_, i) =>
+    i % 4 < 3 ? 1 : i === 3 ? 0.5 : 0,
+  );
+  disc.setAttribute("color", new THREE.BufferAttribute(fade, 4));
+  const burnt = new THREE.MeshBasicMaterial({
+    color: SHOT.scorch,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -6,
+    polygonOffsetUnits: -6,
+  });
+  const mesh = new THREE.InstancedMesh(disc, burnt, most);
+  mesh.renderOrder = 4;
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  return mesh;
+}
 
 export class Combat {
   readonly group = new THREE.Group();
@@ -65,27 +93,10 @@ export class Combat {
     const rod = new THREE.BoxGeometry(1, 1, 1);
     this.streaks = new THREE.InstancedMesh(rod, new THREE.MeshBasicMaterial({ toneMapped: false }), MOST);
     this.streaks.setColorAt(0, this.tint);
-    const disc = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
-    const fade = Float32Array.from({ length: disc.getAttribute("position").count * 4 }, (_, i) =>
-      i % 4 < 3 ? 1 : i === 3 ? 0.5 : 0,
-    );
-    disc.setAttribute("color", new THREE.BufferAttribute(fade, 4));
-    const burnt = new THREE.MeshBasicMaterial({
-      color: SHOT.scorch,
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -6,
-      polygonOffsetUnits: -6,
-    });
-    this.scars = new THREE.InstancedMesh(disc, burnt, SCARS);
-    this.scars.renderOrder = 4;
-    for (const m of [this.streaks, this.scars]) {
-      m.count = 0;
-      m.frustumCulled = false;
-      this.group.add(m);
-    }
+    this.streaks.count = 0;
+    this.streaks.frustumCulled = false;
+    this.scars = scorches(SCARS);
+    this.group.add(this.streaks, this.scars);
   }
   reset() {
     this.flights.length = this.wrecks.length = 0;
@@ -101,8 +112,12 @@ export class Combat {
     const [last, arc] =
       round === "shell"
         ? [0.9 + (far / size) * 0.35, 0.25 * size + far * 0.42]
-        : [far / (round === "shot" ? 6 : 7) / size + 0.02, 0];
-    this.flights.push({ round, from, to, t: 0, last, arc, side, size, hit });
+        : round === "rocket"
+          ? [0.8 + (far / size) * 0.28, 0.2 * size + far * 0.36]
+          : round === "missile"
+            ? [0.15 + far / 2.6 / size, 0]
+            : [far / (round === "shot" ? 6 : 7) / size + 0.02, 0];
+    this.flights.push({ round, from, to, t: 0, last, arc, side, size, hit, puff: 0 });
   }
   /** Flash and smoke at a muzzle. `turn` is where it points. */
   muzzle(p: Spot, turn: number, power: number) {
@@ -214,16 +229,27 @@ export class Combat {
         f.hit?.();
         continue;
       }
-      const long = f.round === "shell" ? 0.06 * f.size : f.round === "shot" ? 0.2 * f.size : 0.1 * f.size;
+      const smokes = f.round === "rocket" || f.round === "missile";
+      if (smokes && dt > 0 && (f.puff -= dt) <= 0) {
+        f.puff = PUFF;
+        this.fx.add("steam", x, y, z, f.size * 1.5);
+        // The motor of a rocket burns out soon after the start.
+        if (f.round === "missile" || t < 0.35) this.fx.add("flash", x, y, z, f.size * 0.4);
+      }
+      const long =
+        f.round === "shell" || smokes ? 0.06 * f.size : f.round === "shot" ? 0.2 * f.size : 0.1 * f.size;
       at.position.set(x, y, z);
       at.up.set(0, 1, 0);
       at.lookAt(x + dx, y + f.to.y - f.from.y + f.arc * 4 * (1 - 2 * t), z + dz);
-      const w = thin * (f.round === "shot" ? 1.5 : f.round === "shell" ? 2 : 0.9) * Math.max(f.size * 0.7, 1);
+      const w =
+        thin *
+        (f.round === "shot" ? 1.5 : f.round === "shell" || smokes ? 2 : 0.9) *
+        Math.max(f.size * 0.7, 1);
       at.scale.set(w, w, long);
       at.updateMatrix();
       streaks.setMatrixAt(n, at.matrix);
       const colour =
-        f.round === "shell" ? SHOT.shell : f.round === "shot" ? SHOT.tracer[f.side] : SHOT.bullet;
+        f.round === "shell" || smokes ? SHOT.shell : f.round === "shot" ? SHOT.tracer[f.side] : SHOT.bullet;
       streaks.setColorAt(n++, tint.set(colour));
     }
     this.flights = this.flights.filter((f) => f.t < 1);
@@ -235,11 +261,13 @@ export class Combat {
 
   private burn(dt: number, crowd: Crowd, sees: (x: number, z: number) => boolean) {
     const [sink, fit] = [new THREE.Matrix4(), new THREE.Matrix4()];
+    // At full speed many burn at once. Together they make no more smoke than this many.
+    const share = Math.min(1, 14 / Math.max(this.wrecks.length, 1));
     for (const w of this.wrecks) {
       w.age += dt;
       if (!sees(w.at.x, w.at.z)) continue;
       const { x, y, z } = w.at;
-      const chance = (rate: number) => dt > 0 && Math.random() < dt * rate;
+      const chance = (rate: number) => dt > 0 && Math.random() < dt * rate * share;
       if (w.age < BURNS && chance(16))
         this.fx.add("fire", x + near(0.045), y + 0.08 * w.size, z + near(0.045), w.size);
       if (w.age < SMOKES && chance(9 * (1.2 - w.age / SMOKES)))
@@ -261,13 +289,21 @@ export class Combat {
   private distant(b: Battle, dt: number, far: number) {
     const w = Math.max(far / 24, 1);
     if (Math.random() < dt * 3.5) {
-      const [x, z] = [b.x + near(0.25 * w + 0.2), b.z + near(0.2 * w + 0.15)];
-      const y = this.ground.height(x, z);
-      this.fx.add("flash", x, y + 0.08, z, w * 1.2);
-      this.fx.add("sand", x, y + 0.05, z, w * 1.4);
-      this.fx.add("earth", x, y + 0.05, z, w * 1.2);
-      if (Math.random() < 0.5) this.fx.add("smoke", x, y + 0.1, z, w);
+      this.puff(b.x + near(0.25 * w + 0.2), b.z + near(0.2 * w + 0.15), w, Math.random() < 0.5);
     }
+  }
+  /** A blow as it looks from far above, `w` times as big as life. It leaves no mark that would be too big from close by. */
+  puff(x: number, z: number, w: number, smokes = true) {
+    const y = this.ground.height(x, z);
+    const { fx } = this;
+    if (y < 0.013) {
+      for (let i = 0; i < 4; i++) fx.add("splash", x + near(0.05 * w), 0.02, z + near(0.05 * w), w);
+      return;
+    }
+    fx.add("flash", x, y + 0.08, z, w * 1.2);
+    fx.add("sand", x, y + 0.05, z, w * 1.4);
+    fx.add("earth", x, y + 0.05, z, w * 1.2);
+    if (smokes) fx.add("smoke", x, y + 0.1, z, w);
   }
 
   /** Now and then an aircraft comes over a battle, unless the weather keeps it down. */

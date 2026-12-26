@@ -55,11 +55,41 @@ const FORM: [back: number, side: number][] = [
   [0.62, -0.5],
   [1.24, 0],
 ];
+/** Seconds in which a ship goes down, and between two of a squadron. */
+const [SINKS, AFTER] = [16, 2.5];
+/** Below this share of their hulls the ships of a squadron smoke. */
+const HURT = 0.55;
+/** Puts a ship that was hit so many seconds ago deeper in the water, over on her side and down by the bow. */
+export function settle(hull: THREE.Object3D, since: number, fx: Fx, dt: number) {
+  const t = THREE.MathUtils.clamp(since / SINKS, 0, 1);
+  const size = hull.scale.x;
+  const { x, z } = hull.position;
+  hull.rotation.x += 0.75 * THREE.MathUtils.smoothstep(t, 0, 0.8);
+  hull.rotation.z -= 0.3 * THREE.MathUtils.smoothstep(t, 0.25, 1);
+  hull.position.y -= size * 0.95 * THREE.MathUtils.smoothstep(t, 0.15, 1);
+  hull.updateMatrix();
+  if (dt <= 0) return t < 1;
+  const chance = (rate: number) => Math.random() < dt * rate;
+  if (since <= dt) {
+    fx.add("flash", x, size * 0.3, z, size * 6);
+    for (let i = 0; i < 6; i++) fx.add("splash", x + near(size * 0.4), 0.02, z + near(size * 0.4), size * 3);
+  }
+  if (t < 0.7 && chance(9))
+    fx.add("fire", x + near(size * 0.3), size * 0.3, z + near(size * 0.15), size * 2.6);
+  if (t < 0.9 && chance(8))
+    fx.add("soot", x + near(size * 0.3), size * 0.4, z + near(size * 0.15), size * 2.8);
+  // The water closes over her.
+  if (t > 0.6 && chance(8)) fx.add("splash", x + near(size * 0.45), 0.02, z + near(size * 0.3), size * 1.6);
+  return t < 1;
+}
 type Squad = { x: number; z: number; turn: number; list: Station[] };
 
 export class Fleet {
   private stations = new Map<number, Station>();
   private squads = new Map<number, Squad>();
+  /** Squadrons that were sunk, and each of their ships on her way down. */
+  private lost = new Set<number>();
+  private sinking: { station: Station; since: number; i: number }[] = [];
   private hull = new THREE.Object3D();
   private top = new THREE.Object3D();
   private part = new THREE.Matrix4();
@@ -129,7 +159,33 @@ export class Fleet {
   ) {
     const { session, squads } = this;
     const { catalog, theatre } = session;
-    for (const id of squads.keys()) if (!session.squadrons.has(id)) squads.delete(id);
+    for (const [id, at] of squads) {
+      if (session.squadrons.has(id)) continue;
+      squads.delete(id);
+      if (this.lost.delete(id))
+        for (const [i, station] of at.list.entries()) {
+          const { x, z } = station.ships[0].berth;
+          // One that lay on land was never drawn.
+          if (i && this.ground.height(x, z) > 0.001) continue;
+          station.gone = true;
+          this.sinking.push({ station, since: -i * AFTER, i });
+        }
+    }
+    this.sinking = this.sinking.filter((s) => {
+      s.since += dt;
+      return this.sail(
+        s.station,
+        s.station.ships[0],
+        s.i,
+        s.station.name,
+        time,
+        scale,
+        dt,
+        crowd,
+        wake,
+        s.since,
+      );
+    });
     for (const q of session.squadrons.values()) {
       let at = squads.get(q.id);
       if (!at) {
@@ -147,9 +203,9 @@ export class Fleet {
       const [dx, dz] = [q.x - at.x, q.z - at.z];
       const moves = Math.hypot(dx, dz) > 0.02;
       if (moves) at.turn += between(at.turn, Math.atan2(-dz, dx)) * Math.min(dt * 1.6, 1);
-      const near = Math.min(dt * 2.5, 1);
-      at.x += dx * near;
-      at.z += dz * near;
+      const share = Math.min(dt * 2.5, 1);
+      at.x += dx * share;
+      at.z += dz * share;
       const aim = this.target(q);
       const [cos, sin] = [Math.cos(at.turn), Math.sin(at.turn)];
       for (const [i, s] of at.list.entries()) {
@@ -164,8 +220,20 @@ export class Fleet {
         this.fire(s, s.name, scale, dt);
         this.sail(s, s.ships[0], i, s.name, time, scale, dt, crowd, wake);
         if (moves) wake(x, z, at.turn, scale * 0.8);
+        // Hit hard, but still afloat.
+        if (q.hull < HURT && dt > 0 && Math.random() < dt * 3)
+          this.fx.add("soot", x + near(scale * 0.2), scale * 0.45, z + near(scale * 0.1), scale * 1.8);
       }
     }
+  }
+  /** The sim says that a squadron was sunk. */
+  sink(id: number) {
+    if (this.squads.has(id)) this.lost.add(id);
+  }
+  reset() {
+    this.lost.clear();
+    this.sinking.length = 0;
+    this.squads.clear();
   }
   /** What a squadron fires at: the nearest of the enemy's in a fight, or the coast that it shells. */
   private target(q: Squadron): [number, number] | null {
@@ -230,6 +298,8 @@ export class Fleet {
     dt: number,
     crowd: Crowd,
     wake: (x: number, z: number, turn: number, size: number) => void,
+    /** Seconds that she has been going down. */
+    down = 0,
   ) {
     const { hull, top, fx } = this;
     const { mounts, turret, barrels, funnels, blow } = WARSHIPS[name];
@@ -239,7 +309,7 @@ export class Fleet {
     const left = (1 - s.here) ** 2 * ship.way;
     const [x, z] = [ship.berth.x - c * left, ship.berth.z - n * left];
     const size = scale * 1.15 * THREE.MathUtils.smoothstep(s.here, 0, 0.25);
-    if (size < 0.002) return;
+    if (size < 0.002) return false;
     hull.position.set(x, Math.sin(time * 0.8 + i * 2) * 0.004, z);
     // It rolls about its own length and pitches a little. A broadside pushes it over, and it swings back.
     const aim = Math.atan2(-(s.z - z), s.x - x) - turn;
@@ -253,6 +323,8 @@ export class Fleet {
     );
     hull.scale.setScalar(size);
     hull.updateMatrix();
+    const afloat = down <= 0 || settle(hull, down, fx, dt);
+    if (!afloat) return false;
     crowd.put(name, hull.matrix, "#ffffff");
     if (s.here < 0.95 && left > 0.02) wake(x, z, turn, size);
 
@@ -287,13 +359,14 @@ export class Fleet {
     });
     // Oil smoke from the funnels, thicker under way.
     ship.puff += dt * (s.here < 1 ? 5 : 2.2);
-    if (ship.puff < 1) return;
+    if (ship.puff < 1 || down > 0) return true;
     ship.puff = 0;
     for (const f of funnels)
       fx.add("smoke", x + c * f * size, size * 0.8, z + n * f * size, size * 0.75, [
         near(0.03) - 0.05,
         near(0.03),
       ]);
+    return true;
   }
 
   /** What comes out of the guns of one turret: fire, a brown cloud that is thrown forward, and flat water below. */

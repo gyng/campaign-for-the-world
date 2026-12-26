@@ -79,6 +79,12 @@ export class Daylight {
       THREE.MathUtils.clamp(this.brightness(middle + (x - 0.5) * WIDE) / here, 0.55, 1.6);
     this.edges.set(edge(0), edge(1));
   }
+  /** The light at a moment that is known: `hour` is the angle of the sun from noon, in radians. The open sea has such a clock. */
+  stand(date: Date, hour: number) {
+    const day = (date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000;
+    this.tilt = -23.44 * RAD * Math.cos((2 * Math.PI * (day + 11)) / 365.25);
+    this.look(hour);
+  }
   /** The sine of the sun's height at an hour angle, 0 at noon. */
   private height(hour: number) {
     return (

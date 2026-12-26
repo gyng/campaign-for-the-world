@@ -1,0 +1,237 @@
+// The voices that were made after the first fifteen, for armies that said nothing before. Each has a line or two for what
+// matters most, and is silent about the rest. Where they come from is in art/sfx/outside.json.
+import type { Script } from "./barks.ts";
+import type { Report } from "./traffic.ts";
+import type { Line } from "./barks.ts";
+
+export const OFFICERS: Record<string, Partial<Script>> = {
+  // A Korean officer. Plain words that fit either army.
+  ko1: {
+    picked: [["그래, 듣고 있다.", "Yes, I'm listening."]],
+    move: [["알았다. 이동한다.", "Understood. We're moving."]],
+    attack: [["앞으로! 전원 앞으로!", "Forward! Everybody forward!"]],
+    contact: [["전방에 적이다! 사격을 받고 있다!", "Enemy ahead! We're under fire!"]],
+    fight: [["계속 쏴! 멈추지 마!", "Keep firing! Don't stop!"]],
+    winning: [["적이 물러간다!", "They're falling back!"]],
+    losses: [["부상자가 많다. 아주 많아.", "We've got wounded, a lot of them."]],
+    broken: [["더는 버틸 수가 없다.", "We can't hold any longer."]],
+    noFuel: [["기름이 다 떨어졌다. 꼼짝도 못 한다.", "The tanks are empty. We're standing still."]],
+    noAmmo: [["탄약이 거의 다 떨어졌다.", "We're almost out of ammunition."]],
+    rest: [
+      ["쉬고 있다. 누가 물 좀 끓여라.", "We're resting. Somebody boil some water."],
+      ["오늘 밤은 조용하군. 너무 조용해.", "Quiet tonight. Too quiet."],
+    ],
+    arrive: [["도착했다. 배치 완료.", "We're here. In position."]],
+    town: [["마을을 점령했다.", "The town is ours."]],
+  },
+  // An officer from the north of Vietnam.
+  vi1: {
+    picked: [["Vâng, tôi nghe đây.", "Yes, I'm listening."]],
+    move: [["Rõ. Chúng tôi đi ngay.", "Understood. We're moving."]],
+    attack: [["Tiến lên! Tất cả tiến lên!", "Forward! Everybody forward!"]],
+    losses: [["Nhiều anh em bị thương lắm.", "We've got wounded, a lot of them."]],
+    retreat: [["Chúng tôi đang rút lui!", "We're pulling back!"]],
+    arrive: [["Đã đến nơi. Đã vào vị trí.", "We're here. In position."]],
+    rest: [["Đêm nay yên quá. Yên quá đi mất.", "Quiet tonight. Too quiet."]],
+  },
+  // An Arab officer, in the standard Arabic of an army.
+  ar1: {
+    picked: [["نعم، أسمعك.", "Yes, I'm listening."]],
+    move: [["مفهوم. بدأنا التحرك.", "Understood. We're moving."]],
+    attack: [["إلى الأمام! الجَميع إلى الأمام!", "Forward! Everybody forward!"]],
+    contact: [["العدو أمامنا! نحن تحت النار!", "Enemy ahead! We're under fire!"]],
+    fight: [["واصلوا الرمي! لا تتوقفوا!", "Keep firing! Don't stop!"]],
+    winning: [["إنهم يتراجعون!", "They're falling back!"]],
+    losses: [["عندنا جرحى، عددهم كبير.", "We've got wounded, a lot of them."]],
+    retreat: [["نحن ننسحب!", "We're pulling back!"]],
+    broken: [["لم نعد نستطيع الصمود.", "We can't hold any longer."]],
+    noAmmo: [["أوشكت الذخيرة على النفاد.", "We're almost out of ammunition."]],
+    arrive: [["وصلنا. نحن في مواقعنا.", "We're here. In position."]],
+    town: [["البَلْدَة في أيدينا.", "The town is ours."]],
+  },
+  // A Finnish officer.
+  fi1: {
+    picked: [["Niin, kuuntelen.", "Yes, I'm listening."]],
+    move: [["Selvä. Lähdetään liikkeelle.", "Understood. We're moving."]],
+    attack: [["Eteenpäin! Kaikki eteenpäin!", "Forward! Everybody forward!"]],
+    contact: [["Vihollinen edessä! Meitä ammutaan!", "Enemy ahead! We're under fire!"]],
+    winning: [["Ne vetäytyy!", "They're falling back!"]],
+    losses: [["Meillä on haavoittuneita. Paljon.", "We've got wounded, a lot of them."]],
+    retreat: [["Me vetäydytään!", "We're pulling back!"]],
+    broken: [["Ei me enää kestetä.", "We can't hold any longer."]],
+    noFuel: [["Tankit on tyhjät. Seistään paikallaan.", "The tanks are empty. We're standing still."]],
+    noAmmo: [["Ammukset on kohta lopussa.", "We're almost out of ammunition."]],
+    arrive: [["Perillä ollaan. Asemissa.", "We're here. In position."]],
+    town: [["Kylä on meidän.", "The town is ours."]],
+    rest: [["Onpa hiljaista tänä yönä. Liian hiljaista.", "Quiet tonight. Too quiet."]],
+  },
+  // A French officer.
+  fr1: {
+    picked: [["Oui, j’écoute.", "Yes, I'm listening."]],
+    move: [["Compris. On se met en route.", "Understood. We're moving."]],
+    attack: [["En avant ! Tout le monde en avant !", "Forward! Everybody forward!"]],
+    contact: [["L’ennemi est devant nous ! On nous tire dessus !", "Enemy ahead! We're under fire!"]],
+    fight: [["Continuez à tirer ! Arrêtez pas !", "Keep firing! Don't stop!"]],
+    winning: [["Ils se replient !", "They're falling back!"]],
+    losses: [["On a des blessés. Beaucoup de blessés.", "We've got wounded, a lot of them."]],
+    retreat: [["On se replie !", "We're pulling back!"]],
+    broken: [["On peut plus tenir.", "We can't hold any longer."]],
+    noFuel: [["Les réservoirs sont vides. On est à l’arrêt.", "The tanks are empty. We're standing still."]],
+    noAmmo: [["On n’a presque plus de munitions.", "We're almost out of ammunition."]],
+    rest: [
+      ["On se repose. Que quelqu’un fasse bouillir de l’eau.", "We're resting. Somebody boil some water."],
+      ["C’est calme ce soir. Trop calme.", "Quiet tonight. Too quiet."],
+    ],
+    arrive: [["On est arrivés. En position.", "We're here. In position."]],
+    town: [["La ville est à nous.", "The town is ours."]],
+  },
+  // An Argentine officer.
+  es1: {
+    picked: [["Sí, lo escucho.", "Yes, I'm listening."]],
+    move: [["Entendido. Ya salimos.", "Understood. We're moving."]],
+    attack: [["¡Adelante! ¡Vamos, todos!", "Forward! Everybody forward!"]],
+    contact: [["¡Enemigo al frente! ¡Nos tiran!", "Enemy ahead! We're under fire!"]],
+    fight: [["¡Fuego! ¡Sigan tirando!", "Keep firing! Don't stop!"]],
+    winning: [["¡Se repliegan!", "They're falling back!"]],
+    losses: [["¡Tenemos heridos! Muchos heridos.", "We've got wounded, a lot of them."]],
+    retreat: [["¡Nos replegamos!", "We're pulling back!"]],
+    noFuel: [["Sin combustible. Estamos parados.", "The tanks are empty. We're standing still."]],
+    noAmmo: [["¡Nos queda poca munición!", "We're almost out of ammunition."]],
+    rest: [
+      ["Estamos descansando. Poné agua a hervir.", "We're resting. Somebody boil some water."],
+      ["Qué tranquilo está todo esta noche. Demasiado tranquilo.", "Quiet tonight. Too quiet."],
+    ],
+    arrive: [["Ya llegamos. En posición.", "We're here. In position."]],
+    town: [["Tomamos el pueblo.", "The town is ours."]],
+  },
+};
+export const OFFICERS_AIR: Record<string, Partial<Record<Report, Line[]>>> = {
+  ko1: {
+    raid: [["적기다! 엎드려!", "Aircraft! Take cover!"]],
+    status: [["여긴 이상 없다.", "Nothing to report here."]],
+  },
+  vi1: { raid: [["Máy bay! Mau tìm chỗ nấp!", "Aircraft! Take cover!"]] },
+  ar1: {
+    raid: [["طائرات! احتموا!", "Aircraft! Take cover!"]],
+    status: [["لا جديد عندنا.", "Nothing to report here."]],
+  },
+  fi1: {
+    raid: [["Koneita! Suojaan!", "Aircraft! Take cover!"]],
+    status: [["Ei täällä mitään ilmoitettavaa.", "Nothing to report here."]],
+  },
+  fr1: {
+    raid: [["Des avions ! À couvert !", "Aircraft! Take cover!"]],
+    status: [["Rien à signaler par ici.", "Nothing to report here."]],
+  },
+  es1: {
+    raid: [["¡Aviones! ¡Cúbranse!", "Aircraft! Take cover!"]],
+    status: [["Acá, sin novedad.", "Nothing to report here."]],
+  },
+  gb3: {
+    again: [["Here they come again! Stand to!"]],
+    tanks: [["Tanks! Tanks coming straight for us!"]],
+    heavy: [["They've got us pinned down! We can't move!"], ["Get that gun into action!"]],
+    desperate: [["We need help up here! Send it now!"]],
+    surrounded: [["They're behind us!"]],
+    held: [["Hold your fire... steady... fire!"]],
+    losses: [["Get the wounded away! Go on!"]],
+    breaks: [["We're through! Keep moving!"]],
+    relieved: [["Cease fire! Cease fire!"]],
+    status: [
+      ["Anyone got a light?"],
+      ["Any post today?"],
+      ["I'd give a month's pay for a hot bath."],
+      ["Get your head down. I'll stand sentry."],
+    ],
+  },
+  us3: {
+    again: [["Here they come again! Get ready!"]],
+    tanks: [["Tanks! Tanks coming right at us!"]],
+    heavy: [["We're pinned down! We can't move!"], ["Get that gun firing!"]],
+    desperate: [["We need help up here and we need it now!"]],
+    surrounded: [["They're in back of us!"]],
+    held: [["Hold your fire... hold it... now!"]],
+    losses: [["Get the wounded out of here! Move!"]],
+    breaks: [["We're through! Keep going!"]],
+    relieved: [["Cease fire! Cease fire!"]],
+    status: [
+      ["Anybody got a match?"],
+      ["Any mail today?"],
+      ["I'd give a month's pay for a bath."],
+      ["Get some sleep. I'll take over."],
+    ],
+  },
+  au3: { status: [["Got a light, mate?"], ["Any mail come in today?"], ["Get some kip. I'll take over."]] },
+  de3: {
+    again: [["Sie kommen wieder! Fertigmachen!", "They're coming again! Stand by!"]],
+    tanks: [["Panzer! Panzer direkt auf uns zu!", "Tanks! Tanks, straight at us!"]],
+    heavy: [
+      ["Wir liegen fest! Wir kommen nicht weg!", "We're pinned down, we can't move!"],
+      ["Bringt das Geschütz zum Schießen!", "Get that gun firing!"],
+    ],
+    desperate: [["Wir brauchen Verstärkung! Sofort!", "We need help here, and we need it now!"]],
+    surrounded: [["Sie sind hinter uns!", "They're behind us!"]],
+    held: [["Noch nicht schießen... warten... Feuer!", "Hold your fire... hold it... now!"]],
+    losses: [["Schafft die Verwundeten raus! Los!", "Get the wounded out, go!"]],
+    breaks: [["Wir sind durch! Weiter!", "We're through! Keep going!"]],
+    relieved: [["Feuer einstellen! Feuer einstellen!", "Cease fire. Cease fire."]],
+    status: [
+      ["Hat einer Feuer?", "Anybody got a light?"],
+      ["Gibt's heute Feldpost?", "Is there any post today?"],
+      ["Für ein Bad gäb ich meinen ganzen Monatssold.", "I'd give a month's pay for a bath."],
+      ["Schlaf ein bisschen. Ich übernehm die Wache.", "Get some sleep. I'll take the watch."],
+    ],
+  },
+  it3: {
+    again: [["Tornano all'attacco! Pronti!", "They're coming again! Stand by!"]],
+    tanks: [["Carri! Carri, puntano su di noi!", "Tanks! Tanks, straight at us!"]],
+    heavy: [
+      ["Ci tengono sotto tiro! Non possiamo muoverci!", "We're pinned down, we can't move!"],
+      ["Fate sparare quel pezzo!", "Get that gun firing!"],
+    ],
+    desperate: [["Ci servono rinforzi! Subito!", "We need help here, and we need it now!"]],
+    surrounded: [["Ce li abbiamo alle spalle!", "They're behind us!"]],
+    held: [["Non sparate... aspettate... fuoco!", "Hold your fire... hold it... now!"]],
+    losses: [["Portate via i feriti! Presto!", "Get the wounded out, go!"]],
+    breaks: [["Siamo passati! Avanti!", "We're through! Keep going!"]],
+    relieved: [["Cessate il fuoco! Cessate il fuoco!", "Cease fire. Cease fire."]],
+    status: [
+      ["Chi ha da accendere?", "Anybody got a light?"],
+      ["È arrivata posta oggi?", "Is there any post today?"],
+      ["Darei la paga di un mese per un bagno.", "I'd give a month's pay for a bath."],
+      ["Dormi un po'. Faccio io la guardia.", "Get some sleep. I'll take the watch."],
+    ],
+  },
+  jp2: {
+    again: [["また来るぞ！構えろ！", "They're coming again! Stand by!"]],
+    tanks: [["戦車だ！戦車がまっすぐこっちへ来るぞ！", "Tanks! Tanks, straight at us!"]],
+    heavy: [
+      ["撃たれてる！身動きが取れん！", "We're pinned down, we can't move!"],
+      ["あの砲を撃たせろ！", "Get that gun firing!"],
+    ],
+    desperate: [["すぐに応援をよこせ！急げ！", "We need help here, and we need it now!"]],
+    surrounded: [["後ろに回られたぞ！", "They're behind us!"]],
+    held: [["まだ撃つな…待て…撃て！", "Hold your fire... hold it... now!"]],
+    losses: [["負傷者を運び出せ！急げ！", "Get the wounded out, go!"]],
+    breaks: [["突破したぞ！そのまま進め！", "We're through! Keep going!"]],
+    relieved: [["撃ち方やめ！撃ち方やめ！", "Cease fire. Cease fire."]],
+    status: [
+      ["誰か火を貸してくれんか。", "Anybody got a light?"],
+      ["今日は郵便が来たか。", "Is there any post today?"],
+      ["少し寝ろ。見張りは俺が代わる。", "Get some sleep. I'll take the watch."],
+    ],
+  },
+};
+/** Who else is on the net of a voice: a second man, who only speaks on the radio. */
+export const BESIDE: Record<string, string> = {
+  gb1: "gb3",
+  gb2: "gb3",
+  us1: "us3",
+  us2: "us3",
+  au1: "au3",
+  de1: "de3",
+  de2: "de3",
+  it1: "it3",
+  it2: "it3",
+  jp1: "jp2",
+};

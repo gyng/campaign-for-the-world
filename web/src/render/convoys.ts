@@ -3,13 +3,14 @@
 import { quirksOf } from "../data/quirks.ts";
 import * as THREE from "three";
 import { magnify } from "./magnify.ts";
+import type { ModelName } from "./models.ts";
 import { SHIPS } from "./models/ships.ts";
 import { forceOf, nth } from "../data/forces.ts";
 import { today } from "../data/words.ts";
 import type { Session } from "../sim/session.ts";
 import type { Combat } from "./combat.ts";
 import { Crowd } from "./crowd.ts";
-import { type Berth, Fleet } from "./fleet.ts";
+import { type Berth, Fleet, settle } from "./fleet.ts";
 import type { Fx } from "./fx.ts";
 import type { Ground } from "./ground.ts";
 
@@ -18,8 +19,12 @@ const SPEED = 0.32;
 /** Between the way in and the way out, in hexes. */
 const APART = 0.34;
 const MOST = 40;
+/** The least share of a convoy that must be lost before a ship is seen to go down, and seconds until another takes her place. */
+const [SUNK, REPLACED] = [0.04, 45];
 /** A dump that ships fill over a beach: a row of `BASES`. */
 const BEACH = 6;
+/** A freighter that goes down, and the seconds since she was hit. */
+type Hit = { kind: ModelName; x: number; z: number; turn: number; since: number };
 /** A line of open sea from the bay out to the edge. */
 type Lane = { x: number; z: number; dx: number; dz: number; long: number };
 
@@ -52,12 +57,17 @@ export class Convoys {
   private at = new THREE.Object3D();
   private fx: Fx;
   private clock = 0;
+  /** Freighters to be sunk with the next frame, those that go down, and until when the place of each stays empty. */
+  private doomed = 0;
+  private hits: Hit[] = [];
+  private missing = new Map<string, number>();
+  readonly bays: Map<number, [number, number]>;
   readonly fleet: Fleet;
   /** Units on board: where their ships are drawn, and which way they sail. */
   private aboard = new Map<number, { x: number; z: number; turn: number }>();
 
   constructor(session: Session, ground: Ground, bays: Map<number, [number, number]>, fx: Fx, combat: Combat) {
-    [this.session, this.fx, this.ground] = [session, fx, ground];
+    [this.session, this.fx, this.ground, this.bays] = [session, fx, ground, bays];
     this.fleet = new Fleet(session, ground, fx, combat, (x, z) => moor(ground, x, z));
     for (const [town, [x, z]] of bays) {
       const lane = open(ground, x, z);
@@ -80,6 +90,15 @@ export class Convoys {
     this.group.add(this.crowd.group, this.wakes);
   }
 
+  reset() {
+    this.fleet.reset();
+    this.doomed = this.hits.length = 0;
+    this.missing.clear();
+  }
+  /** So many tons came in, and so many went down on the way. */
+  sink(landed: number, lost: number) {
+    if (lost > SUNK * (landed + lost)) this.doomed = 1;
+  }
   /** `dt` is zero while the war stands still. The ships bob on. */
   update(dt: number, time: number, far: number) {
     const { crowd, wakes, at } = this;
@@ -115,6 +134,7 @@ export class Convoys {
     };
     this.fleet.update(dt, time, scale, crowd, foam);
     this.carry(time, scale, dt, foam);
+    const afloat: { slot: string; hit: Hit }[] = [];
     for (const [town, lane] of this.lanes) {
       const t = this.session.towns[town];
       // Nothing reached Japan by sea any more, and whoever takes a port there has ships.
@@ -126,12 +146,14 @@ export class Convoys {
         const way = (this.clock * SPEED + (town * 0.37 + i / n) * around) % around;
         const [x, z, turn, edge] = spot(lane, way);
         const size = scale * THREE.MathUtils.smoothstep(edge, 0, 1.2);
-        if (size < 0.01) continue;
+        const slot = `${town} ${i}`;
+        if (size < 0.01 || (this.missing.get(slot) ?? 0) > this.clock) continue;
         at.position.set(x, Math.sin(time * 1.3 + i + town) * 0.006, z);
         at.rotation.set(Math.sin(time * 0.9 + i * 2) * 0.045, turn, Math.sin(time * 1.3 + i + town) * 0.02);
         at.scale.setScalar(size);
         at.updateMatrix();
         const kind = nth(has[t.side ? 1 : 0].cargo ?? "ship", i);
+        if (this.doomed && !t.side && edge > 1.2) afloat.push({ slot, hit: { kind, x, z, turn, since: 0 } });
         crowd.put(kind, at.matrix, "#ffffff");
         foam(x, z, turn, size);
         if (kind !== "junk" && dt > 0 && Math.random() < dt * 1.6)
@@ -144,6 +166,23 @@ export class Convoys {
           );
       }
     }
+    if (this.doomed && dt > 0) {
+      const one = afloat[Math.floor(Math.random() * afloat.length)];
+      if (one) {
+        this.hits.push(one.hit);
+        this.missing.set(one.slot, this.clock + REPLACED);
+      }
+      this.doomed = 0;
+    }
+    this.hits = this.hits.filter((h) => {
+      h.since += dt;
+      at.position.set(h.x, 0, h.z);
+      at.rotation.set(0, h.turn, 0);
+      at.scale.setScalar(scale);
+      const stays = settle(at, h.since, this.fx, dt);
+      if (stays) crowd.put(h.kind, at.matrix, "#ffffff");
+      return stays;
+    });
     crowd.done();
     wakes.count = used;
     wakes.visible = used > 0;

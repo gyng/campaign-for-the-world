@@ -17,6 +17,7 @@ Command either side on a table with NATO counters and miniature armies. Fuel, wa
 - **From the board game:** five campaigns in North Africa, from Operation Compass to El Alamein.
 - The whole desert war in one go: all 111 weeks, in about five and a half hours. It saves itself.
 - **Our own, not from the board game:** the fall of Singapore, Luzon and Bataan, the Falklands in 1982, the Gulf War in 1991, Normandy in 1944, Market Garden, Monte Cassino, the battle of Wuhan, the road to Moscow, Imphal and Kohima, and the Emu War of 1932. They use the same rules, with maps and units that we researched.
+- **At sea, a prototype:** The Narrows, the convoy to Malta in August 1942, on an open sea without hexes. Ships and aircraft move freely.
 - Two that never happened: Operation Olympic, the landing on Kyushu that was planned for November 1945, and a war in the Fulda Gap in July 1985.
 - Three skirmishes and a four-minute tutorial.
 - Your staff run the dumps, ships and aircraft until you want to. Units can be handed to their commanders too.
@@ -56,7 +57,7 @@ AI models can play through the same fog and with the same orders as you. In Chro
 
 Rust compiled to WebAssembly, TypeScript, React and three.js, with a small Cloudflare worker for two players. There are no accounts, adverts or tracking. [DEVELOPING.md](DEVELOPING.md) says how to run and change it.
 
-Photographs and flags come from Wikimedia Commons and other public archives, named in the game under Credits. Voices and most sounds were made with ElevenLabs and imitate nobody.
+Photographs and flags come from Wikimedia Commons and other public archives, named in the game under Credits. Voices and most sounds were made with ElevenLabs, some sounds and the lookout at sea with OpenAI. They imitate nobody. `art/sfx/manifest.json` says where each one comes from.
 
 The code is free to use under the [MIT licence](LICENSE). Photographs, flags, fonts and recordings keep the terms of their own sources, and the licence gives no rights to the board game.
 

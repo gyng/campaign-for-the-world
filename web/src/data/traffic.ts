@@ -2,12 +2,16 @@
 // The recordings in public/traffic are clean. `audio/radio.ts` puts them on the air as they are played.
 // A file is called voice-report-number, so new lines go at the end of their list.
 import type { Line } from "./barks.ts";
+import { OFFICERS_AIR } from "./officers.ts";
 
 /** Each is only sent when it is true of the unit that sends it. */
 export type Report =
   | "status"
   | "moving"
   | "contact"
+  | "held"
+  | "again"
+  | "tanks"
   | "heavy"
   | "desperate"
   | "surrounded"
@@ -23,7 +27,8 @@ export type Report =
   | "arrived";
 
 /** By voice, as in `barks.ts`. Units whose voice is not here keep off the air. */
-export const TRAFFIC: Record<string, Record<Report, Line[]>> = {
+export const TRAFFIC: Record<string, Partial<Record<Report, Line[]>>> = {
+  ...OFFICERS_AIR,
   de1: {
     status: [
       [
@@ -1007,7 +1012,7 @@ export const TRAFFIC: Record<string, Record<Report, Line[]>> = {
   us1: {
     status: [
       ["Able Six, this is Baker Six. All quiet here. Over."],
-      ["Able Six, Baker Six. Nothing moving but the windmill. Out."],
+      ["Able Six, Baker Six. Nothing moving but the windmill. Out.", undefined, "polder"],
     ],
     moving: [["Able Six, this is Baker Six. We are moving up now. Out."]],
     contact: [["Able Six, Baker Six! We've made contact! Exchanging fire! Over!"]],

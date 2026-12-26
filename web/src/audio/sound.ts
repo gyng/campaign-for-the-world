@@ -69,7 +69,7 @@ const MOVING = [
   "graze",
 ] as const;
 /** In the order of the sim. */
-const [ARMOUR, FOOT] = [0, 2];
+export const [ARMOUR, FOOT] = [0, 2];
 /** Seconds between two helicopters that are lost. */
 const LOST_GAP = 20;
 /** Loops of things that stand or drive somewhere. The others are all around. */

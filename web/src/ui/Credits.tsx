@@ -24,7 +24,10 @@ export function Credits() {
       <p className="dim">
         Wikimedia Commons, public domain. The Axis and Philippine flags are drawn for this game.
       </p>
-      <p className="dim">Voices and most sounds were made with ElevenLabs.</p>
+      <p className="dim">
+        Voices and most sounds are AI-generated: made with ElevenLabs, some sounds and the lookout at sea with
+        OpenAI.
+      </p>
     </div>
   );
 }

@@ -8,12 +8,16 @@ export class Trails {
   /** Set to false to hide it, whatever is in it. */
   shown = true;
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private at = new THREE.BufferAttribute(new Float32Array(MOST * 3), 3);
-  private tint = new THREE.BufferAttribute(new Float32Array(MOST * 4), 4);
+  private at: THREE.BufferAttribute;
+  private tint: THREE.BufferAttribute;
+  private most: number;
   private used = 0;
   private paint = new THREE.Color();
 
-  constructor() {
+  constructor(most = MOST) {
+    this.most = most;
+    this.at = new THREE.BufferAttribute(new Float32Array(most * 3), 3);
+    this.tint = new THREE.BufferAttribute(new Float32Array(most * 4), 4);
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", this.at.setUsage(THREE.DynamicDrawUsage));
     shape.setAttribute("color", this.tint.setUsage(THREE.DynamicDrawUsage));
@@ -31,7 +35,7 @@ export class Trails {
   /** One ribbon, newest point first. It thins out and widens towards its end. */
   add(points: Point[], width: number, alpha: number, colour = "#fffcf5") {
     const n = points.length - 1;
-    if (n < 1 || this.used + n * 6 > MOST) return;
+    if (n < 1 || this.used + n * 6 > this.most) return;
     const { r, g, b } = this.paint.set(colour);
     const edges = points.map(([x, y, z], i) => {
       const [a, b] = [points[Math.max(i - 1, 0)], points[Math.min(i + 1, n)]];

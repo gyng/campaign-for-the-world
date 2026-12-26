@@ -80,6 +80,16 @@ const FIRE: Record<Exclude<Kind, "truck">, { wait: number; round: Round; burst: 
   car: { wait: 1.8, round: "bullet", burst: 4, power: 0.4 },
   men: { wait: 1.6, round: "bullet", burst: 1, power: 0.22 },
 };
+/** Launchers. Rockets leave one after the other, and it takes long to load again. */
+const LAUNCHERS: Partial<Record<ModelName, (typeof FIRE)["gun"]>> = {
+  nebelwerfer: { wait: 6, round: "rocket", burst: 6, power: 0.7 },
+  grad: { wait: 7, round: "rocket", burst: 8, power: 0.7 },
+  m270: { wait: 7, round: "rocket", burst: 6, power: 0.9 },
+  milan: { wait: 4, round: "missile", burst: 1, power: 0.7 },
+  humveeTow: { wait: 4, round: "missile", burst: 1, power: 0.7 },
+};
+/** Seconds between two rockets of a salvo, and between two rounds of a machine gun. */
+const [RIPPLE, RATTLE] = [0.22, 0.09];
 
 export class Army {
   readonly crowd = new Crowd(320, FIGHTER_NAMES);
@@ -89,7 +99,7 @@ export class Army {
   /** A unit that a small view follows. Its miniatures show at any distance. */
   focus: number | null = null;
   private squads = new Map<number, Squad>();
-  private columns = new Map<number, March>();
+  private columns = new Map<number, { march: March; side: number }>();
   readonly combat: Combat;
   /** Animals, in a campaign that has any. */
   private mobs: Mobs | null = null;
@@ -132,6 +142,10 @@ export class Army {
   /** How big miniatures are drawn against normal. */
   get scale() {
     return this.grow;
+  }
+  /** Whether miniatures are what one sees, and not only counters. */
+  get close() {
+    return this.show > 0.5;
   }
   /** The middle of a unit's miniatures. In a column that is far behind its head. */
   middle(id: number): { x: number; z: number } | undefined {
@@ -596,11 +610,12 @@ export class Army {
     }
     i.wait -= dt;
     if (i.wait > 0 || i.size < 0.8 || Math.abs(between(i.aim, want)) > 0.12) return;
-    const fire = FIRE[kind];
+    const fire = LAUNCHERS[i.post.model] ?? FIRE[kind];
     if (kind === "men" && i.post.n % 4 === 1 && i.burst === 0) i.burst = 6;
     else if (i.burst === 0) i.burst = fire.burst;
     i.burst--;
-    i.wait = i.burst > 0 ? 0.09 : fire.wait * (0.6 + Math.random() * 0.9);
+    i.wait =
+      i.burst > 0 ? (fire.round === "rocket" ? RIPPLE : RATTLE) : fire.wait * (0.6 + Math.random() * 0.9);
     this.fire(s, i, target, fire.round, fire.power);
   }
   private fire(s: Squad, i: Item, target: Item, round: Round, power: number) {
@@ -614,14 +629,15 @@ export class Army {
     i.kick = 1;
     combat.muzzle(from, i.aim, power);
     const hard = target.post.kind !== "men";
-    const hits = round === "shot" && Math.random() < 0.4;
+    const hits = (round === "shot" && Math.random() < 0.4) || (round === "missile" && Math.random() < 0.75);
     // Most rounds fall a little short, or wide.
-    const wide = (hits ? 0.03 : round === "shell" ? 0.32 : 0.14) * grow;
+    const wide = (hits ? 0.03 : round === "shell" ? 0.32 : round === "rocket" ? 0.5 : 0.14) * grow;
     const [x, z] = [target.x + (Math.random() - 0.5) * 2 * wide, target.z + (Math.random() - 0.5) * 2 * wide];
     const y = ground.height(x, z) + (hits ? 0.06 * grow : 0);
     combat.shoot(round, s.unit.side, from, { x, y, z }, () => {
       if (round === "shell") combat.burst(x, z, 1.5);
-      else if (round === "shot") {
+      else if (round === "rocket") combat.burst(x, z, 1.1);
+      else if (round === "shot" || round === "missile") {
         if (hits && hard) combat.strike({ x, y, z });
         else combat.burst(x, z, 0.75);
       } else if (Math.random() < 0.5) this.fx.add("sand", x, y + 0.01, z, 0.35 * grow);
@@ -677,38 +693,74 @@ export class Army {
 
   /** Supply columns. They stay in sight from far away, because they are what there is to raid. */
   private lorries(dt: number, far: number, running: boolean, haste: number) {
-    const { session, ground, roads, fx, at, columns } = this;
+    const { session, ground, roads, fx, columns } = this;
     const big = magnify(far);
     const here = new Set<number>();
-    at.scale.setScalar(METRE * 0.85 * big);
     for (const c of session.columns) {
       here.add(c.id);
       const [x, z] = roads.bend(c.x, c.z);
-      let m = columns.get(c.id);
-      if (!m) columns.set(c.id, (m = new March(x, z, c.side ? Math.PI : 0)));
+      const known = columns.get(c.id);
+      const m = known?.march ?? new March(x, z, c.side ? Math.PI : 0);
+      if (!known) columns.set(c.id, { march: m, side: c.side });
       m.follow(x, z, dt, haste);
-      const { nations } = session.theatre;
-      const nation = nations[c.side];
-      const truck = truckOf(nation, c.id, session.theatre, this.day);
-      this.tint.set(PAINT[truck === "lancia" ? "italian" : nation]);
-      this.tint.lerp(this.grey.clone().set(SIDE[c.side]), 0.2);
+      const truck = this.lorry(c.id, c.side);
       const many = far > 40 ? 2 : 3;
       for (let k = 0; k < many; k++) {
         const [px, pz, turn] = m.back((k - (many - 1) / 2) * 0.33 * big);
-        const y = ground.height(px, pz);
-        const [cos, sin] = [Math.cos(turn) * 0.1, Math.sin(turn) * 0.1];
-        at.position.set(px, y + 0.012, pz);
-        at.rotation.set(
-          0,
-          turn,
-          Math.atan2(ground.height(px + cos, pz - sin) - ground.height(px - cos, pz + sin), 0.2),
-        );
-        at.updateMatrix();
-        this.crowd.put(truck, at.matrix, this.tint);
-        if (running && m.speed > 0.05 && far < 50 && Math.random() < dt * 3)
-          fx.add("trail", px - cos * 1.2, y + 0.02, pz + sin * 1.2, big);
+        this.crowd.put(truck, this.stand(px, pz, turn, big), this.tint);
+        if (running && m.speed > 0.05 && far < 50 && Math.random() < dt * 3) {
+          const [cos, sin] = [Math.cos(turn) * 0.12, Math.sin(turn) * 0.12];
+          fx.add("trail", px - cos, ground.height(px, pz) + 0.02, pz + sin, big);
+        }
       }
     }
     for (const id of columns.keys()) if (!here.has(id)) columns.delete(id);
+  }
+  /** Which lorry a column has. Its paint is in `tint`. */
+  private lorry(id: number, side: number): ModelName {
+    const { theatre } = this.session;
+    const nation = theatre.nations[side];
+    const truck = truckOf(nation, id, theatre, this.day);
+    this.tint.set(PAINT[truck === "lancia" ? "italian" : nation]);
+    this.tint.lerp(this.grey.clone().set(SIDE[side]), 0.2);
+    return truck;
+  }
+  /** Where a lorry of a column stands, on the slope of the road. */
+  private stand(x: number, z: number, turn: number, big: number) {
+    const { ground, at } = this;
+    const [cos, sin] = [Math.cos(turn) * 0.1, Math.sin(turn) * 0.1];
+    at.position.set(x, ground.height(x, z) + 0.012, z);
+    at.rotation.set(
+      0,
+      turn,
+      Math.atan2(ground.height(x + cos, z - sin) - ground.height(x - cos, z + sin), 0.2),
+    );
+    at.scale.setScalar(METRE * 0.85 * big);
+    at.updateMatrix();
+    return at.matrix;
+  }
+  /** Lorries of a column that aircraft have hit burn on the road: one of them, or all when the column is gone. It gives back
+   * where. */
+  strand(e: { x: number; z: number; b: number }): Spot[] {
+    const { combat, session } = this;
+    const [ex, ez] = this.roads.bend(e.x, e.z);
+    const off = (m: March) => Math.hypot(m.x - ex, m.z - ez);
+    const there = [...this.columns].filter(([, c]) => c.side === e.b && off(c.march) < 1.5);
+    const [id, known] = there.toSorted((a, b) => off(a[1].march) - off(b[1].march))[0] ?? [0];
+    const march = known?.march ?? new March(ex, ez, e.b ? Math.PI : 0);
+    const lives = session.columns.some((c) => c.id === id);
+    const truck = this.lorry(id, e.b);
+    const big = combat.size;
+    return (lives ? [-1] : [-1, 0, 1]).map((k) => {
+      const [x, z, turn] = march.back(k * 0.33 * big);
+      // Off the road, or the next ones would drive through them.
+      const [px, pz] = [x + Math.sin(turn) * 0.09 * big, z + Math.cos(turn) * 0.09 * big];
+      combat.lose(truck, this.stand(px, pz, turn + k * 0.5, big), this.tint);
+      return { x: px, y: 0, z: pz };
+    });
+  }
+  /** Something of a paint that burns here. */
+  wreckAt(model: ModelName, at: THREE.Matrix4, paint: string) {
+    this.combat.lose(model, at, this.tint.set(paint));
   }
 }

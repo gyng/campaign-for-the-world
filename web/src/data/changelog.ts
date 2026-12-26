@@ -14,6 +14,25 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    version: "0.75.0",
+    date: "2026-12-27",
+    title: "The Narrows: a prototype at sea",
+    summary:
+      "Bring a convoy to Malta on an open sea without hexes, with aircraft that really fly their fights.",
+    kinds: {
+      New: [
+        "The Narrows, 12 and 13 August 1942, under At sea in the list of wars. It is a prototype: one battle, one side, about half an hour.",
+        "Ships and aircraft move freely. Turn the convoy, place the destroyers, send fighters at a raid, and decide what happens to a ship that falls behind.",
+        "Fighters attack in passes, with trails and tracer. After dark there are torpedo boats, star shell and smoke.",
+        "A lookout and fighter pilots speak up at sea, and only say what is true.",
+        "Korean, Finnish, French, Arab, Argentine and North Vietnamese units have a voice. A second man is on the radio of six more armies.",
+        "Bombed ports, airfields, bridges and railways burn. Lost convoys, ships, helicopters and parked aircraft can be seen going down.",
+      ],
+      Fixed: ["Somebody who watches both sides sees the helicopters of both."],
+      "Under the hood": ["A list says where each of the thousand sounds comes from."],
+    },
+  },
+  {
     version: "0.74.3",
     date: "2026-12-26",
     title: "Aircraft, counted right",

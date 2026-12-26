@@ -3,7 +3,7 @@
 // A5M4: 7.56 m long, 11 m span. I-16: 6.07 m long, 9 m span.
 import { DUSTED, GLASS, Kit, PLAIN, RUBBER, STEEL, both, circle } from "./kit.ts";
 
-type Edge = [front: number, back: number, y: number, z: number, thick: number];
+export type Edge = [front: number, back: number, y: number, z: number, thick: number];
 /** A wing panel between two cuts. */
 export function panel(k: Kit, a: Edge, b: Edge, coat: string | number = 1) {
   for (const s of both) {
@@ -255,7 +255,7 @@ function stuka(band: string) {
   return k.own("#66705c");
 }
 /** `east` is for Burma. In the desert it also had a filter against the dust under its nose. */
-function hurricane(east: boolean) {
+export function hurricane(east: boolean) {
   const k = new Kit(PLAIN);
   k.tube([
     [4.2, 0, 0.42, 0.36],

@@ -1,0 +1,474 @@
+/* The panels of the open sea. */
+#shade {
+  opacity: 0.35;
+}
+#labels > canvas {
+  width: 100%;
+  height: 100%;
+}
+/* As #ui: only its buttons and cards take the pointer, the rest belongs to the sea. */
+#ui > .sea {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sea button,
+.sea a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--button);
+  color: var(--ivory);
+  font: 560 13px/1 var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .sea button:hover:not(:disabled, .on, .main, .comb),
+  .sea a:hover {
+    background: var(--button-hot);
+  }
+}
+.sea button:focus-visible,
+.sea a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+.sea button:disabled {
+  opacity: 0.45;
+}
+.sea button.on,
+.sea button.main {
+  background: var(--amber);
+  color: var(--ink);
+  text-shadow: none;
+}
+.sea .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sea button.sea-info {
+  min-width: 30px;
+  padding: 0 6px;
+  background: none;
+  color: var(--dim);
+}
+.sea-about {
+  margin: 2px 0;
+  padding-left: 16px;
+  max-width: 300px;
+}
+.sea-about li {
+  margin: 4px 0;
+}
+.sea-card {
+  position: absolute;
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: #1b1a15ee;
+  pointer-events: auto;
+}
+.sea-brief,
+.sea-end {
+  top: 50%;
+  left: 50%;
+  width: min(470px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+}
+.sea-card h1 {
+  margin: 0;
+  font: 640 30px/1.1 var(--poster);
+}
+.sea-card p {
+  margin: 8px 0 14px;
+}
+.sea-card .when {
+  margin: 4px 0 0;
+  color: var(--dim);
+}
+.sea-mark {
+  float: right;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #ffcf5c26;
+  color: var(--amber);
+  font-weight: 600;
+}
+.sea-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sea-top .sea-clock {
+  min-width: 56px;
+  text-align: center;
+  font: 600 20px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--lift);
+}
+.sea-top .half {
+  font-size: 15px;
+}
+.sea-top .tons {
+  flex: 1;
+  max-width: 520px;
+  margin: 0 6px;
+  text-shadow: var(--lift);
+}
+.sea-top .bar {
+  display: flex;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #14110a99;
+}
+.sea-top .bar i {
+  flex-basis: 0;
+}
+.sea-top .bar .safe {
+  background: var(--good);
+}
+.sea-top .bar .behind {
+  background: var(--amber);
+}
+.sea-top .bar .lost {
+  background: #8d3325;
+}
+.sea-top .words {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sea-top em {
+  margin-left: 6px;
+  font-style: normal;
+}
+.sea-top em.behind {
+  color: var(--amber);
+}
+.sea-top em.lost {
+  color: var(--bad);
+}
+.sea-top .togo {
+  margin-left: auto;
+  font-weight: 600;
+  text-shadow: var(--lift);
+  white-space: nowrap;
+}
+.sea-news {
+  position: absolute;
+  top: 62px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.sea-news p {
+  margin: 0;
+  padding: 0 12px;
+  font-weight: 560;
+  text-shadow: var(--lift);
+  animation: sea-in 0.25s ease-out;
+}
+.sea-news p:first-child:not(.hint) {
+  font-size: 19px;
+}
+.sea-news p:not(:first-child, .hint) {
+  opacity: 0.75;
+}
+.sea-news .bad {
+  color: #ffb39a;
+}
+.sea-news .good {
+  color: #cfe8a8;
+}
+.sea-news .hint {
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: #1b1a15d9;
+  color: var(--amber);
+  text-shadow: none;
+}
+@keyframes sea-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+.sea-ask {
+  right: 10px;
+  bottom: 74px;
+  padding: 10px 12px;
+}
+.sea-ask b {
+  display: block;
+  margin-bottom: 8px;
+}
+.sea-low {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sea-wings {
+  display: flex;
+  gap: 5px;
+}
+.sea-wings button {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 88px;
+  height: 52px;
+  padding: 6px 8px;
+  text-align: left;
+}
+.sea-wings button:not(.air, .on) {
+  color: var(--dim);
+}
+.sea-wings b {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.sea-wings b span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.sea-wings small {
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 450;
+}
+.sea-wings small {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sea-wings .shots {
+  display: inline-flex;
+  gap: 2px;
+}
+.sea-wings .shots u {
+  width: 3px;
+  height: 7px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.sea-wings .shots .used {
+  opacity: 0.25;
+}
+.sea-ask p {
+  margin: -4px 0 8px;
+  color: var(--dim);
+}
+.sea-ask p.bad {
+  color: var(--bad);
+}
+.sea-wings i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: #00000055;
+}
+.sea-wings i i {
+  background: currentColor;
+}
+.sea-wings i i.low {
+  background: var(--bad);
+}
+.sea-orders {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+.sea-orders button {
+  height: 52px;
+  min-width: 52px;
+}
+.sea-orders .pair {
+  display: flex;
+}
+.sea-orders .pair button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.sea-orders .pair button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+.sea-dusk {
+  display: flex;
+  gap: 5px;
+  margin-right: 8px;
+}
+.sea-dusk b {
+  font-size: 14px;
+}
+.sea-orders .aim {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--amber);
+  font-weight: 560;
+  text-shadow: var(--lift);
+  white-space: nowrap;
+}
+.sea-orders .comb {
+  background: #c8432a;
+  color: #fff;
+  font-size: 15px;
+  animation: sea-beat 0.9s ease-in-out infinite;
+}
+@keyframes sea-beat {
+  50% {
+    box-shadow: 0 0 0 5px #ff6a4855;
+  }
+}
+.sea-end .big {
+  font-size: 15px;
+}
+.sea-end .big b {
+  font-size: 24px;
+}
+.sea-end .big b + b {
+  margin-left: 16px;
+}
+.sea-end ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 2px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sea-end li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sea-end li.sunk {
+  color: var(--bad);
+}
+.sea-end li.through {
+  color: var(--good);
+}
+.sea-end .record {
+  color: var(--dim);
+}
+@media (max-width: 760px) {
+  .sea-top .togo span,
+  .sea-top .words em {
+    display: none;
+  }
+  .sea-top .sea-clock {
+    min-width: 46px;
+    font-size: 17px;
+  }
+  .sea-top button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 560px) {
+  .sea-top {
+    flex-wrap: wrap;
+  }
+  .sea-top .tons {
+    order: 9;
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .sea-news {
+    top: 92px;
+  }
+  .sea-low {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .sea-wings button {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    padding: 6px 5px;
+  }
+  .sea-wings small {
+    font-size: 10px;
+  }
+  .sea-wings .shots {
+    gap: 1px;
+  }
+  .sea-wings .shots u {
+    width: 2px;
+  }
+  .sea-orders {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .sea-dusk {
+    justify-content: flex-end;
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .sea-ask {
+    left: 10px;
+    bottom: 190px;
+  }
+}
+@media (max-height: 480px) {
+  .sea-wings button {
+    width: 70px;
+    height: 46px;
+  }
+  .sea-orders button {
+    height: 46px;
+    min-width: 44px;
+  }
+  .sea-ask {
+    bottom: 64px;
+  }
+  .sea-news {
+    top: 50px;
+  }
+  .sea-news p:not(:first-child, .hint) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sea-orders .comb,
+  .sea-news p {
+    animation: none;
+  }
+}

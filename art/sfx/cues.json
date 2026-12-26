@@ -659,6 +659,19 @@
           {"src": "aevalsrc='0.5*exp(-0.45*t)*sin(2*PI*155.5*t)+0.28*exp(-0.5*t)*sin(2*PI*156.433*t)+0.55*exp(-0.9*t)*sin(2*PI*311*t)+0.6*exp(-1.1*t)*sin(2*PI*370.09*t)+0.3*exp(-1.2*t)*sin(2*PI*371.645*t)+0.2*exp(-1.6*t)*sin(2*PI*466.5*t)+0.7*exp(-1.5*t)*sin(2*PI*622*t)+0.3*exp(-1.7*t)*sin(2*PI*625.11*t)+0.18*exp(-2.6*t)*sin(2*PI*783.72*t)+0.22*exp(-3.2*t)*sin(2*PI*936.11*t)+0.12*exp(-5*t)*sin(2*PI*1296.87*t)+0.06*exp(-7*t)*sin(2*PI*1688.73*t)':s=48000:d=6", "af": "lowpass=f=2400,volume=0.3", "env": [[0, -30], [0.004, 0], [5, 0], [6, -40]], "at": [0, 2.05, 4.02, 6.1], "vary": 2, "gain": 0}
         ]
       ]
-    }
+    },
+    "splash": {"max": 2.7, "outside": true},
+    "hull": {"max": 3.8, "outside": true},
+    "bells": {"max": 3.3, "outside": true},
+    "whoop": {"max": 3.2, "outside": true},
+    "destroyer": {"max": 3.2, "outside": true},
+    "depth": {"max": 4.6, "outside": true},
+    "pompom": {"max": 2.8, "outside": true},
+    "battleship": {"max": 4.2, "outside": true},
+    "asdic": {"max": 1.9, "outside": true},
+    "starshell": {"max": 2.3, "outside": true},
+    "steamer": {"loop": true, "outside": true},
+    "escort": {"loop": true, "outside": true},
+    "fighters": {"loop": true, "outside": true}
   }
 }

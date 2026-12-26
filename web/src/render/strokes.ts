@@ -35,9 +35,9 @@ export class Strokes {
   private c = new THREE.Color();
   /** Colours read before. There are few, and each is asked for in every frame. */
   private inks = new Map<string, THREE.Color>();
-  private ground: Ground;
+  private ground: Pick<Ground, "height">;
 
-  constructor(ground: Ground) {
+  constructor(ground: Pick<Ground, "height">) {
     this.ground = ground;
     const m = new THREE.MeshBasicMaterial({
       vertexColors: true,

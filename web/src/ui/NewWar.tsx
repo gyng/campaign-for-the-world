@@ -1,5 +1,7 @@
 // The menu page that starts a war against the computer: which campaign, which side, and how good the computer is. All else
 // is on a page of its own behind one line, because most players never change it.
+import { PROTOTYPE } from "../data/narrows.ts";
+import { SEA_KEY } from "../sea/link.ts";
 import { ChevronRight, Eye, Info } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { countries } from "../data/flags.ts";
@@ -93,7 +95,16 @@ const length = (minutes: number) =>
 let left = 0;
 
 /** The first step: the campaigns of one part of the world at a time, and a map that shows where each one is. */
-export function Campaigns({ kinds, onPick }: { kinds: readonly Kind[]; onPick: (scenario: number) => void }) {
+export function Campaigns({
+  kinds,
+  sea = false,
+  onPick,
+}: {
+  kinds: readonly Kind[];
+  /** With the battle on the open sea, which is a game of its own and has no link for two. */
+  sea?: boolean;
+  onPick: (scenario: number) => void;
+}) {
   const { catalog } = useDesk().session;
   /** The country in hand, on the map and in the list. */
   const [here, setHere] = useState<number | null>(null);
@@ -104,7 +115,7 @@ export function Campaigns({ kinds, onPick }: { kinds: readonly Kind[]; onPick: (
     setMapped(onMap);
   };
   const shelves = shelve(catalog, kinds);
-  const [tab, setTab] = useState(Math.min(left, shelves.length - 1));
+  const [tab, setTab] = useState(Math.min(left, shelves.length - (sea ? 0 : 1)));
   const open = (i: number) => {
     left = i;
     setTab(i);
@@ -117,7 +128,7 @@ export function Campaigns({ kinds, onPick }: { kinds: readonly Kind[]; onPick: (
         <WorldMap
           catalog={catalog}
           shown={shown}
-          open={theatresOf(shelves[tab].wars)}
+          open={theatresOf(shelves[tab]?.wars ?? [])}
           value={here}
           onHover={(t) => point(t, true)}
           onPick={(t) => {
@@ -133,6 +144,11 @@ export function Campaigns({ kinds, onPick }: { kinds: readonly Kind[]; onPick: (
               {name}
             </button>
           ))}
+          {sea && (
+            <button role="tab" aria-selected={tab === shelves.length} onClick={() => open(shelves.length)}>
+              {PROTOTYPE.shelf}
+            </button>
+          )}
         </nav>
       )}
       {/* All lie on one another, so that the page keeps its height. */}
@@ -159,6 +175,19 @@ export function Campaigns({ kinds, onPick }: { kinds: readonly Kind[]; onPick: (
             ))}
           </div>
         ))}
+        {sea && (
+          <div role="tabpanel" aria-label={PROTOTYPE.shelf} inert={tab !== shelves.length}>
+            <article>
+              <button onClick={() => (location.search = `?campaign=${SEA_KEY}`)}>
+                {PROTOTYPE.name}
+                <small>
+                  {PROTOTYPE.tag}, {PROTOTYPE.year}
+                </small>
+                <span>{PROTOTYPE.line}</span>
+              </button>
+            </article>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -377,7 +406,7 @@ function Level({ scenario }: { scenario: number }) {
 export type Steps = { picked: number | null; pick: (scenario: number) => void };
 
 export function NewWar({ start, kind, picked, pick }: Steps & { start: Start; kind: Kind }) {
-  if (picked === null) return <Campaigns kinds={[kind]} onPick={pick} />;
+  if (picked === null) return <Campaigns kinds={[kind]} sea={kind === "campaign"} onPick={pick} />;
   return <SetUp key={picked} scenario={picked} start={start} />;
 }
 /** The second step, for one campaign. */

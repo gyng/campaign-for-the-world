@@ -31,6 +31,8 @@ export class Raid {
   /** Along the run, zero over the target. */
   private s = 0;
   private bomb = 1;
+  /** Sent for a target: it drops bombs, whichever side it is on, and this is told when they hit. */
+  private hit: (() => void) | null = null;
   private next = 0;
   /** Bombs of a row that have hit the ground. */
   private gone = 0;
@@ -48,8 +50,15 @@ export class Raid {
   end() {
     this.busy = false;
   }
-  begin(side: number, x: number, z: number, paint: string, model: ModelName) {
-    Object.assign(this, { busy: true, side, x, z, paint, model, s: -RUN, bomb: 1, gone: 0, next: -2.2 });
+  begin(
+    side: number,
+    x: number,
+    z: number,
+    paint: string,
+    model: ModelName,
+    hit: (() => void) | null = null,
+  ) {
+    Object.assign(this, { busy: true, side, x, z, paint, model, s: -RUN, bomb: 1, gone: 0, next: -2.2, hit });
     this.floor = this.ground.height(x, z);
     this.heard("pass", x, z, model);
     // Axis aircraft come from the west, the others from the east.
@@ -61,7 +70,7 @@ export class Raid {
     return LEVEL.has(this.model);
   }
   private get strafes() {
-    return LOW.has(this.model) || (!!this.side && !this.level);
+    return !this.hit && (LOW.has(this.model) || (!!this.side && !this.level));
   }
   private high(s: number) {
     if (this.level) return this.floor + 2.5;
@@ -115,6 +124,7 @@ export class Raid {
       const t = (s - drop) / 1.1;
       if (t >= 1) {
         this.bomb = 0;
+        this.hit?.();
         this.combat.burst(this.x, this.z, 2.3);
         this.heard("bombs", this.x, this.z, this.model);
         for (let i = 0; i < 5; i++) this.fx.add("smoke", this.x, this.floor + 0.2, this.z, 1.8);
@@ -137,6 +147,7 @@ export class Raid {
       if (t < 0 || i < this.gone) continue;
       if (t >= 1) {
         this.gone = i + 1;
+        if (!i) this.hit?.();
         const [x, z] = this.spot(on);
         this.combat.burst(x, z, 1.7);
         this.heard("bombs", x, z, this.model);

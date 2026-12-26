@@ -7,6 +7,7 @@ import { forceOf, nth } from "../data/forces.ts";
 import { today } from "../data/words.ts";
 import type { Session } from "../sim/session.ts";
 import { Crowd } from "./crowd.ts";
+import type { Fx } from "./fx.ts";
 import type { Ground } from "./ground.ts";
 import { magnify } from "./magnify.ts";
 import { ROTORS as FALKLANDS_ROTORS } from "./models/falklands.ts";
@@ -33,6 +34,8 @@ const [HIGH, METRE] = [0.55, 0.027];
 const SPIN = 17;
 /** A dump that lorries fill, in `Base` of supply.rs. Helicopters do not load there. */
 const FIELD = 0;
+/** Hexes and radians a second of one that comes down. */
+const [DROPS, TURNS] = [0.24, 2.6];
 const { smoothstep } = THREE.MathUtils;
 
 export class Helis {
@@ -71,18 +74,62 @@ export class Helis {
   /** Wounded flown out when last looked, and the time until which machines are seen fetching more. */
   private saved = -1;
   private until = 0;
+  /** The side that has just lost one. The next of theirs in the air is the one. */
+  private doomed = -1;
+  /** Nobody waits longer than this for one to be in the air. */
+  private forget = 0;
+  private falling: { name: Name; x: number; y: number; z: number; turn: number; side: number } | null = null;
+  /** Those that were shot down, and until when nobody takes their place. */
+  private missing = new Map<number, number>();
+  /** Told where one came down on land. */
+  crashed: (x: number, z: number) => void = () => {};
+  private fx: Fx;
   /** No more than the side has. */
   private most = 0;
 
-  constructor(session: Session, ground: Ground) {
-    [this.session, this.ground] = [session, ground];
+  constructor(session: Session, ground: Ground, fx: Fx) {
+    [this.session, this.ground, this.fx] = [session, ground, fx];
     this.at.rotation.order = "YZX";
+  }
+
+  reset() {
+    this.falling = null;
+    this.doomed = -1;
+    this.missing.clear();
+  }
+  /** A side has a helicopter less. */
+  lose(side: number) {
+    if (this.falling) return;
+    [this.doomed, this.forget] = [side, this.clock + 12];
+  }
+  /** Down in a slow spin, with smoke behind it. */
+  private fall(dt: number, scale: number) {
+    const f = this.falling;
+    if (!f) return;
+    const { ground, fx, at } = this;
+    f.y -= DROPS * dt;
+    f.turn += TURNS * dt;
+    const floor = Math.max(ground.height(f.x, f.z), 0);
+    if (dt > 0 && Math.random() < dt * 14) fx.add("soot", f.x, f.y, f.z, 0.7);
+    if (dt > 0 && Math.random() < dt * 6) fx.add("fire", f.x, f.y, f.z, 0.7);
+    if (f.y < floor + 0.03) {
+      this.falling = null;
+      fx.add("flash", f.x, floor + 0.08, f.z, 1.2);
+      for (let i = 0; i < 4; i++) fx.add(floor > 0.001 ? "earth" : "splash", f.x, floor + 0.04, f.z, 1.2);
+      this.crashed(f.x, f.z);
+      return;
+    }
+    at.position.set(f.x, f.y, f.z);
+    at.rotation.set(0.2, f.turn, -0.15);
+    at.scale.setScalar(scale);
+    at.updateMatrix();
+    this.show(f.name, f.side, 0);
   }
 
   update(dt: number, far: number) {
     const { session, crowd } = this;
-    // Most campaigns have none, and pay nothing for this.
-    if (!(session.hud.helis > 0) && !this.drawn) return;
+    // Most campaigns have none, and pay nothing for this. A watcher is told only of those of the first side.
+    if (!(session.hud.helis > 0) && !session.watching && !this.drawn) return;
     this.clock += dt;
     this.drawn = 0;
     this.noises = [];
@@ -103,6 +150,7 @@ export class Helis {
       for (let i = 0; i < EACH; i++) this.shuttle(u, to, u.id * 5 + i, i / EACH, u.side, scale, false);
     }
     this.fetch(scale);
+    this.fall(dt, scale);
     crowd.done();
   }
 
@@ -123,6 +171,16 @@ export class Helis {
     });
   }
 
+  /** One where `at` is, with its rotors. */
+  private show(name: Name, side: number, n: number) {
+    const { at, crowd, session } = this;
+    const paint = PAINT[session.theatre.nations[side]];
+    crowd.put(name, at.matrix, paint);
+    for (const [blades, hx, hy] of ROTORS[name]) {
+      this.hub.makeRotationY(this.clock * SPIN * (hx < 0 ? -1 : 1) + n).setPosition(hx, hy, 0);
+      crowd.put(blades, this.lift.multiplyMatrices(at.matrix, this.hub), paint);
+    }
+  }
   private shuttle(
     a: { x: number; z: number },
     b: { x: number; z: number },
@@ -132,7 +190,7 @@ export class Helis {
     scale: number,
     goods: boolean,
   ) {
-    if (this.drawn >= this.most) return;
+    if (this.drawn >= this.most || (this.missing.get(n) ?? 0) > this.clock) return;
     const { ground, session, at, crowd } = this;
     const { key, nations } = session.theatre;
     const { helis = ["seaking"] } = forceOf(key, nations[side], today(session));
@@ -167,12 +225,14 @@ export class Helis {
     at.rotation.set(0, Math.atan2(-dz, dx) + (out ? 0 : Math.PI), -0.1 * pace);
     at.scale.setScalar(scale);
     at.updateMatrix();
-    const paint = PAINT[nations[side]];
-    crowd.put(name, at.matrix, paint);
-    for (const [blades, hx, hy] of ROTORS[name]) {
-      this.hub.makeRotationY(this.clock * SPIN * (hx < 0 ? -1 : 1) + n).setPosition(hx, hy, 0);
-      crowd.put(blades, this.lift.multiplyMatrices(at.matrix, this.hub), paint);
+    if (side === this.doomed && up > 0.9 && this.clock < this.forget) {
+      this.doomed = -1;
+      this.missing.set(n, this.clock + leg);
+      this.falling = { name, x, y, z, turn: at.rotation.y, side };
+      return;
     }
+    const paint = PAINT[nations[side]];
+    this.show(name, side, n);
     if (goods && out && up > 0.4) {
       this.hub.makeTranslation(0, -5.6, 0);
       crowd.put("sling", this.lift.multiplyMatrices(at.matrix, this.hub), paint);

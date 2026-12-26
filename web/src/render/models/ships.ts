@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-function tinted(g: THREE.BufferGeometry, colour: string) {
+export function tinted(g: THREE.BufferGeometry, colour: string) {
   const flat = g.index ? g.toNonIndexed() : g;
   const c = new THREE.Color(colour);
   const n = flat.getAttribute("position").count;
@@ -14,7 +14,7 @@ function tinted(g: THREE.BufferGeometry, colour: string) {
   return flat;
 }
 /** A deck plan with a pointed bow and a round stern, made as tall as from `low` to `high`. */
-function plan(stern: number, bow: number, wide: number, low: number, high: number, colour: string) {
+export function plan(stern: number, bow: number, wide: number, low: number, high: number, colour: string) {
   const s = new THREE.Shape();
   s.moveTo(stern + 0.12, -wide);
   s.lineTo(bow - 0.55, -wide);
@@ -25,7 +25,7 @@ function plan(stern: number, bow: number, wide: number, low: number, high: numbe
   const g = new THREE.ExtrudeGeometry(s, { depth: high - low, bevelEnabled: false, curveSegments: 5 });
   return tinted(g.rotateX(-Math.PI / 2).translate(0, low, 0), colour);
 }
-const BOOT = "#24292c";
+export const BOOT = "#24292c";
 /** A blunt bow and stern, as a junk has them, with the plan of the deck given for one side. */
 function hulk(half: [x: number, z: number][], low: number, high: number, colour: string) {
   const s = new THREE.Shape();
@@ -42,12 +42,12 @@ const patch = (corners: [x: number, y: number][], z: number, colour: string) =>
     const g = new THREE.ShapeGeometry(s);
     return tinted((side > 0 ? g : g.rotateY(Math.PI)).translate(0, 0, side * z), colour);
   });
-const box = (size: [number, number, number], at: [number, number, number], colour: string) =>
+export const box = (size: [number, number, number], at: [number, number, number], colour: string) =>
   tinted(new THREE.BoxGeometry(...size).translate(...at), colour);
-const rod = (radius: number, tall: number, at: [number, number, number], colour: string, lean = 0) =>
+export const rod = (radius: number, tall: number, at: [number, number, number], colour: string, lean = 0) =>
   tinted(new THREE.CylinderGeometry(radius, radius, tall, 8).rotateZ(lean).translate(...at), colour);
 /** A thin one, for masts and guns that need no more than four sides. */
-const pole = (radius: number, tall: number, at: [number, number, number], lean = 0) =>
+export const pole = (radius: number, tall: number, at: [number, number, number], lean = 0) =>
   tinted(new THREE.CylinderGeometry(radius, radius, tall, 4).rotateZ(lean).translate(...at), "#4a5258");
 
 function freighter() {
@@ -274,7 +274,7 @@ export const WARSHIPS = {
   hermes: armed("shield", "gun", [], [-0.05], 1, 0.3),
 };
 /** Boats in their davits on both sides. */
-const boats = (at: number[], y: number, z: number, colour = "#b9b39c") =>
+export const boats = (at: number[], y: number, z: number, colour = "#b9b39c") =>
   at.flatMap((x) =>
     [-1, 1].flatMap((side) => [
       box([0.16, 0.035, 0.05], [x, y, side * z], colour),
@@ -282,7 +282,7 @@ const boats = (at: number[], y: number, z: number, colour = "#b9b39c") =>
     ]),
   );
 /** Light guns against aircraft, pointing up on both sides. */
-const flak = (at: number[], y: number, z: number) =>
+export const flak = (at: number[], y: number, z: number) =>
   at.flatMap((x) =>
     [-1, 1].flatMap((side) => [
       rod(0.03, 0.02, [x, y, side * z], "#5d686f"),

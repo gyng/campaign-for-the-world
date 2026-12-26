@@ -34,14 +34,19 @@ export class Camera {
   private ray = new THREE.Raycaster();
   private table = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.08);
 
-  constructor(width: number, depth: number) {
+  /** `near` and `far` are how close it may come and how far it may go. The open sea needs more than the land. */
+  private near: number;
+  private far: number;
+  constructor(width: number, depth: number, near = NEAR, far = FAR) {
+    [this.near, this.far] = [near, far];
     this.edge = [width, depth];
+    if (far > FAR) this.lens.far = far * 4;
   }
   get pitch() {
     return this.hand?.pitch ?? this.tilt(this.distance);
   }
   private tilt(far: number) {
-    const t = (far - NEAR) / (FAR - NEAR);
+    const t = (far - this.near) / (this.far - this.near);
     // Never quite straight down, or the map would turn over.
     return Math.min(0.82 + Math.sqrt(Math.max(t, 0)) * 0.5, 1.45);
   }
@@ -68,7 +73,7 @@ export class Camera {
   /** Zooms, keeping what is under the pointer there. */
   zoom(by: number, under: THREE.Vector3 | null) {
     const was = this.wantFar;
-    this.wantFar = THREE.MathUtils.clamp(was * by, this.hand ? CLOSE : NEAR, FAR);
+    this.wantFar = THREE.MathUtils.clamp(was * by, this.hand ? CLOSE : this.near, this.far);
     if (!under) return;
     const k = 1 - this.wantFar / was;
     this.pan((under.x - this.wantAt.x) * k, (under.z - this.wantAt.z) * k);
@@ -76,7 +81,7 @@ export class Camera {
   /** Takes the camera off its stand, or puts it back. */
   hold(hand: { yaw: number; pitch: number } | null) {
     this.hand = hand;
-    if (!hand) this.wantFar = Math.max(this.wantFar, NEAR);
+    if (!hand) this.wantFar = Math.max(this.wantFar, this.near);
   }
   jump() {
     this.target.copy(this.wantAt);
