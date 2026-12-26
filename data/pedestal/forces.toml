@@ -1,0 +1,360 @@
+# Who was there. Ships and squadrons after the orders of battle at
+# https://en.wikipedia.org/wiki/Operation_Pedestal_orders_of_battle. Nelson, Rodney, four cruisers and most destroyers are left out, and
+# squadrons and raids stand at about a third of their strength, so that each can be told from the others.
+
+# Length and beam in metres, knots, radians a second in a turn, and how much harm each takes beside a merchant ship. Flak counts
+# within `reach` km. Sizes after the articles on each class; the rest are estimates.
+[class.merchant]
+model = "ship"
+length = 150
+beam = 20
+speed = 16
+turn = 0.0135
+strength = 1
+flak = 0.3
+reach = 1.8
+[class.tanker]
+model = "tanker"
+length = 157
+beam = 21
+speed = 16
+turn = 0.0135
+strength = 1.7
+flak = 0.5
+reach = 1.8
+[class.carrier]
+model = "carrier"
+length = 230
+beam = 29
+speed = 30
+turn = 0.015
+strength = 3
+flak = 0.8
+reach = 2.4
+[class.cruiser]
+model = "colony"
+length = 169
+beam = 19
+speed = 32
+turn = 0.018
+strength = 1.8
+flak = 0.9
+reach = 3
+[class.antiaircraft]
+model = "danae"
+length = 137
+beam = 13
+speed = 28
+turn = 0.018
+strength = 0.9
+flak = 1.2
+reach = 3
+[class.destroyer]
+model = "escort"
+length = 109
+beam = 11
+speed = 33
+turn = 0.03
+strength = 0.7
+flak = 1
+reach = 2.4
+screen = true
+
+# A group sails its own way. One with another keeps its place there until it leaves. If it then `withdraws`, its aircraft land and
+# stay on board.
+[group.convoy]
+name = "The convoy"
+side = 0
+at = [37.92, 6.95]
+speed = 14
+path = [
+  [37.93, 7.6], [37.88, 8.4], [37.84, 9.0], [37.76, 9.5], [37.67, 10.1], [37.5, 10.45], [37.3, 10.75], [37.2, 10.95],
+  [37.14, 11.12], [37.02, 11.22],
+]
+# Force Z was to turn back at the Skerki Bank at 19:15, and did so at 18:55.
+[group.forcez]
+name = "Force Z"
+side = 0
+with = "convoy"
+leaves = "18:55"
+withdraws = true
+speed = 18
+path = [[37.95, 9.5], [38.0, 8.0], [38.0, 6.3]]
+
+# Merchant ships by gross tonnage. The dry cargo is an estimate: some 85,000 tons in all, shared out by gross tonnage.
+# https://warfarehistorynetwork.com/article/operation-pedestal-the-rescue-of-malta/ has that sum. Ohio had 11,500 tons of
+# kerosene and diesel oil in her: https://en.wikipedia.org/wiki/SS_Ohio_(1940). Deucalion's tonnage is that of https://uboat.net/italian_submarines/ships_hit/153.
+# `at` is how far ahead of the leading line she sails, and how far to the right of its middle, in km.
+[ship.portchalmers]
+name = "Port Chalmers"
+class = "merchant"
+group = "convoy"
+cargo = 5700
+at = [-0.9, -1.35]
+[ship.ohio]
+name = "Ohio"
+class = "tanker"
+group = "convoy"
+cargo = 11500
+fuel = true
+at = [-1.8, 0.45]
+[ship.melbournestar]
+name = "Melbourne Star"
+class = "merchant"
+group = "convoy"
+cargo = 8500
+at = [-0.9, -0.45]
+[ship.rochestercastle]
+name = "Rochester Castle"
+class = "merchant"
+group = "convoy"
+cargo = 5200
+at = [-0.9, 0.45]
+[ship.brisbanestar]
+name = "Brisbane Star"
+class = "merchant"
+group = "convoy"
+cargo = 7400
+at = [-0.9, 1.35]
+[ship.deucalion]
+name = "Deucalion"
+class = "merchant"
+group = "convoy"
+cargo = 5000
+at = [-1.8, -1.35]
+[ship.clanferguson]
+name = "Clan Ferguson"
+class = "merchant"
+group = "convoy"
+cargo = 4900
+at = [-1.8, -0.45]
+[ship.waimarama]
+name = "Waimarama"
+class = "merchant"
+group = "convoy"
+cargo = 8600
+at = [-1.8, 1.35]
+[ship.dorset]
+name = "Dorset"
+class = "merchant"
+group = "convoy"
+cargo = 7100
+at = [-2.7, -1.35]
+[ship.empirehope]
+name = "Empire Hope"
+class = "merchant"
+group = "convoy"
+cargo = 8500
+at = [-2.7, -0.45]
+[ship.glenorchy]
+name = "Glenorchy"
+class = "merchant"
+group = "convoy"
+cargo = 6000
+at = [-2.7, 0.45]
+[ship.wairangi]
+name = "Wairangi"
+class = "merchant"
+group = "convoy"
+cargo = 7200
+at = [-2.7, 1.35]
+[ship.almerialykes]
+name = "Almeria Lykes"
+class = "merchant"
+group = "convoy"
+cargo = 5200
+at = [-3.6, -0.45]
+[ship.santaelisa]
+name = "Santa Elisa"
+class = "merchant"
+group = "convoy"
+cargo = 5600
+at = [-3.6, 0.45]
+
+[ship.nigeria]
+name = "Nigeria"
+class = "cruiser"
+group = "convoy"
+at = [0, -0.45]
+[ship.kenya]
+name = "Kenya"
+class = "cruiser"
+group = "convoy"
+at = [0, 0.45]
+[ship.manchester]
+name = "Manchester"
+class = "cruiser"
+group = "convoy"
+at = [-3.6, 1.35]
+[ship.cairo]
+name = "Cairo"
+class = "antiaircraft"
+group = "convoy"
+at = [-3.6, -1.35]
+[ship.ashanti]
+name = "Ashanti"
+class = "destroyer"
+group = "convoy"
+[ship.foresight]
+name = "Foresight"
+class = "destroyer"
+group = "convoy"
+[ship.fury]
+name = "Fury"
+class = "destroyer"
+group = "convoy"
+[ship.intrepid]
+name = "Intrepid"
+class = "destroyer"
+group = "convoy"
+[ship.pathfinder]
+name = "Pathfinder"
+class = "destroyer"
+group = "convoy"
+[ship.penn]
+name = "Penn"
+class = "destroyer"
+group = "convoy"
+[ship.ledbury]
+name = "Ledbury"
+class = "destroyer"
+group = "convoy"
+
+[ship.indomitable]
+name = "Indomitable"
+class = "carrier"
+group = "forcez"
+at = [-4.9, 0.8]
+[ship.victorious]
+name = "Victorious"
+class = "carrier"
+group = "forcez"
+at = [-4.9, -0.8]
+[ship.ithuriel]
+name = "Ithuriel"
+class = "destroyer"
+group = "forcez"
+[ship.lookout]
+name = "Lookout"
+class = "destroyer"
+group = "forcez"
+[ship.laforey]
+name = "Laforey"
+class = "destroyer"
+group = "forcez"
+
+# A deck is on a ship, or at a place on land, where it cannot move or sink.
+[deck.indomitable]
+ship = "indomitable"
+[deck.victorious]
+ship = "victorious"
+
+# Km a minute, and minutes in the air. `weapon` is "guns", "bomb" or "torpedo". Against the best Axis fighters of 1942 the ships'
+# fighters were slow. Speeds are rounded from the articles on each type, and all fighters fly alike so that height decides.
+[aircraft.seahurricane]
+name = "Sea Hurricane"
+model = "seaHurricane"
+weapon = "guns"
+speed = 7
+minutes = 100
+[aircraft.martlet]
+name = "Martlet"
+model = "martlet"
+weapon = "guns"
+speed = 7
+minutes = 120
+[aircraft.fulmar]
+name = "Fulmar"
+model = "fulmar"
+weapon = "guns"
+speed = 6.4
+minutes = 150
+[aircraft.ju88]
+name = "Ju 88"
+model = "ju88"
+weapon = "bomb"
+speed = 5.2
+high = 3.4
+[aircraft.ju87]
+name = "Ju 87"
+model = "stuka"
+weapon = "bomb"
+speed = 4.6
+high = 3
+[aircraft.sm79]
+name = "SM.79"
+model = "sm79"
+weapon = "torpedo"
+speed = 5
+high = 0.2
+[aircraft.sm84]
+name = "SM.84"
+model = "sm79"
+weapon = "torpedo"
+speed = 5
+high = 0.2
+[aircraft.he111]
+name = "He 111"
+model = "ju88"
+weapon = "torpedo"
+speed = 5
+high = 0.2
+[aircraft.cr42]
+name = "CR.42"
+model = "cr42"
+weapon = "bomb"
+speed = 5
+high = 2.6
+[aircraft.mc202]
+name = "MC.202"
+model = "mc202"
+weapon = "guns"
+speed = 7
+high = 4.2
+[aircraft.re2001]
+name = "Re.2001"
+model = "mc202"
+weapon = "guns"
+speed = 7
+high = 4.2
+[aircraft.bf109]
+name = "Bf 109"
+model = "bf109"
+weapon = "guns"
+speed = 7
+high = 4.4
+
+# Six squadrons of two carriers, four aircraft each. `up` ones are in the air when the day begins.
+[squadron.806]
+name = "806"
+aircraft = "martlet"
+deck = "indomitable"
+count = 4
+up = true
+[squadron.800]
+name = "800"
+aircraft = "seahurricane"
+deck = "indomitable"
+count = 4
+[squadron.880]
+name = "880"
+aircraft = "seahurricane"
+deck = "indomitable"
+count = 4
+up = true
+[squadron.885]
+name = "885"
+aircraft = "seahurricane"
+deck = "victorious"
+count = 4
+[squadron.809]
+name = "809"
+aircraft = "fulmar"
+deck = "victorious"
+count = 4
+up = true
+[squadron.884]
+name = "884"
+aircraft = "fulmar"
+deck = "victorious"
+count = 4

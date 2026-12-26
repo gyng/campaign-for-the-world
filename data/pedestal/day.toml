@@ -1,0 +1,143 @@
+# What the Axis sent on 12 August, in its order. Hours are those of the record and move by up to `late` minutes. `from` is
+# where they flew from. Numbers are about a third of the record. `aside` is the side of the convoy they go round to:
+# -1 left, 1 right, 0 straight in, and without it either.
+
+# 09:15: 19 Ju 88 of LG 1 were met 25 miles out, and four of them shot down.
+[raid.morning]
+at = "09:05"
+late = 20
+side = 1
+aim = "convoy"
+from = [39.25, 9.05]
+aircraft = "ju88"
+count = 9
+aside = 0
+[raid.morningtwo]
+at = "09:09"
+late = 6
+side = 1
+after = "morning"
+aim = "convoy"
+from = [38.0, 12.5]
+aircraft = "cr42"
+count = 6
+escort = "re2001"
+escorts = 3
+feint = 0.4
+
+# Around noon the biggest attack: ten SM.84 with eight CR.42, then SM.79 and SM.84 from both sides with Re.2001 and MC.202, and 37 Ju 88.
+[raid.noonright]
+at = "12:05"
+late = 20
+side = 1
+aim = "convoy"
+from = [39.35, 8.97]
+aircraft = "sm84"
+count = 10
+escort = "mc202"
+escorts = 5
+aside = 1
+[raid.noonleft]
+at = "12:08"
+late = 5
+side = 1
+after = "noonright"
+aim = "convoy"
+from = [39.35, 8.97]
+aircraft = "sm79"
+count = 10
+escort = "re2001"
+escorts = 4
+aside = -1
+[raid.noonhigh]
+at = "12:32"
+late = 8
+side = 1
+after = "noonright"
+aim = "convoy"
+from = [37.9, 12.5]
+aircraft = "ju88"
+count = 12
+escort = "bf109"
+escorts = 5
+
+# 18:35: Ju 87 out of the sun at Indomitable, with SM.79 coming in low at the same time.
+[raid.evening]
+at = "18:15"
+late = 10
+side = 1
+aim = "deck"
+from = [36.8, 11.96]
+aircraft = "ju87"
+count = 14
+escort = "bf109"
+escorts = 6
+[raid.eveninglow]
+at = "18:17"
+late = 4
+side = 1
+after = "evening"
+aim = "convoy"
+from = [36.8, 11.96]
+aircraft = "sm79"
+count = 10
+escort = "mc202"
+escorts = 4
+
+# 20:35: 30 Ju 88 and seven He 111 with torpedoes, when the carriers had gone. Six Beaufighters from Malta came too late.
+[raid.dusk]
+at = "20:30"
+late = 10
+side = 1
+aim = "convoy"
+from = [37.9, 12.5]
+aircraft = "ju88"
+count = 9
+[raid.dusklow]
+at = "20:33"
+late = 4
+side = 1
+after = "dusk"
+aim = "convoy"
+from = [38.1, 13.0]
+aircraft = "he111"
+count = 6
+
+# Submarines. Ithuriel rammed Cobalto at 17:02. Axum hit Nigeria, Cairo and Ohio at 19:55 near 37.40 N, 10.06 E. Alagi fired at 21:05,
+# here half an hour later, so that there is a pause after the raids at dusk.
+[submarine.cobalto]
+name = "Cobalto"
+at = "15:40"
+late = 40
+side = 1
+aim = "convoy"
+[submarine.axum]
+name = "Axum"
+at = "19:20"
+late = 12
+side = 1
+aim = "convoy"
+[submarine.alagi]
+name = "Alagi"
+at = "21:40"
+late = 12
+side = 1
+aim = "convoy"
+
+# Torpedo boats lay off Cape Bon and attacked from 00:20 to 04:30. Here they begin earlier, where the prototype ends. An estimate.
+# `again` sends another wave after so many minutes, for as long as the convoy is still in the narrows.
+[boats.first]
+name = "MS 16 and MS 22"
+at = "22:25"
+late = 10
+side = 1
+aim = "convoy"
+count = 3
+[boats.second]
+name = "MAS boats"
+at = "22:58"
+late = 10
+side = 1
+aim = "convoy"
+count = 4
+again = 45

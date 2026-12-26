@@ -1,0 +1,196 @@
+# How ships and aircraft move and fight on the open sea. Times are in seconds or minutes as named, places in km.
+# The numbers come from dry runs that asked what makes a good game, unless a source is named. They are estimates.
+
+# One step of the war is one second.
+[tactics]
+# A hull is hit, and drawn, this much longer and wider than it was. At its real size nobody could see it or a miss.
+hull = 1.8
+# Radians a second that a formation wheels at in its own time, and in an emergency turn, where every ship turns by herself.
+wheel = 0.0042
+swing = 0.0135
+# How far ahead of a group its helmsman looks for land.
+ahead = 4
+# An emergency turn ends by itself after so many seconds, or this long after the last torpedo has run out.
+hold = 300
+clear = 25
+# The middle of the screen is this far behind the ship that leads, and it is this far out.
+middle = 1.9
+ring = 4.3
+# Radians a second that a destroyer can shift round it, and between two of them when they stand as close as they can.
+shift = 0.0055
+close = 0.24
+# Share of the group's speed at which a ship can no longer keep up.
+falls = 0.86
+# Knots of a ship under tow.
+tow = 5
+
+# How a contact sharpens: seconds until a place and a rough number, and then number and height.
+[radar]
+high = 72
+low = 30
+rough = 40
+sure = 150
+# Kilometres at which a contact is named, by the ships and by aircraft of ours.
+near = 20
+look = 13
+# How wrong a new bearing is, as a share of the distance.
+error = 0.2
+
+# How far a ship sees another on the water, in km, by day, at dusk and in the dark. Torpedo tracks are a part of it.
+[sight]
+day = 16
+dusk = 8
+night = 6
+track = 0.22
+
+[air]
+# Radians a second in a turn, and km a second of height going up and down.
+turn = 0.028
+climb = 0.0095
+dive = 0.028
+# What is left of the speed on the way up, and what the way down gives.
+up = 0.7
+down = 1.25
+# Fighters meet within this many km across and in height.
+reach = 1.2
+level = 1.5
+# Fighters attack in passes. One lasts so many seconds, then they draw off for so long, climbing fast, and turn round as tightly
+# as this. So many squadrons at once find room at one formation.
+burst = 12
+away = 40
+tight = 0.07
+zoom = 0.02
+room = 2
+# The first pass from this height above is worth so much more.
+bounce = 3
+above = 0.45
+# Aircraft lost in a pass by each fighter against bombers and fighters, and by each gunner and escort.
+kill = 0.08
+gunner = 0.012
+escort = 0.09
+turned = 0.03
+# How many bombers a pass by one fighter makes let their load go and turn back, and how much aim it costs the others.
+nerve = 0.12
+shake = 0.07
+# What is left of a pass while the escort is this near.
+harried = 0.45
+near = 2.5
+# Share of the ammunition used in a pass: five of them, and home.
+rounds = 0.18
+# Escorts leave the bombers for fighters this near.
+drawn = 7
+# Km from the ships at which a formation breaks up to attack: torpedo aircraft and bombers.
+splits = [10, 6]
+# Height at which squadrons wait, in km.
+patrol = 4.6
+
+[deck]
+# Seconds that the deck is taken by a squadron that starts or lands, and until it can start again.
+start = 42
+land = 60
+fuel = 840
+# Minutes in the air when they come home by themselves.
+home = 14
+
+[torpedo]
+# Knots, and km they run. The Italian 45 cm aerial torpedo ran 3 km at 40 knots. That of submarines ran further.
+speed = 40
+air = 4.6
+sea = 6
+# Km from the ships at which they are let go. On this day some dropped at 3000 yards.
+drop = 2.3
+# A gun in reach makes them drop this much earlier.
+early = 0.12
+# How far the aim is off, in radians.
+wrong = 0.05
+# Flooding of a ship of strength 1, from and to.
+harm = [0.42, 0.68]
+fire = 0.35
+
+[bomb]
+# Chance of a hit by one bomber that nobody has troubled, and what is left of it against a ship that turns hard.
+hit = 0.16
+turning = 0.5
+worst = 0.25
+harm = [0.15, 0.42]
+fire = [0.2, 0.6]
+
+[guns]
+# Aircraft brought down in a minute by one point of flak in reach.
+flak = 0.32
+# Boats and submarines driven off in a minute by one escort in reach.
+boats = 0.4
+depth = 0.3
+
+# Star shell, by which guns hit boats in the dark: how many there are, seconds that one burns, km that it lights, and what it does
+# to the reach and to the effect of the escorts' guns. An estimate.
+[star]
+shells = 3
+lasts = 150
+wide = 4.5
+reach = 3.8
+guns = 1.2
+
+# A wall of smoke on the water: how many a day, seconds and km, how much worse torpedoes are aimed through it, and how much closer
+# a boat has to come. An estimate.
+[smoke]
+times = 3
+lasts = 420
+long = 6
+wrong = 2.2
+closer = 0.4
+
+# A destroyer that is sent after a submarine: how long, how much sooner it finds it, and the circle that it searches in.
+[hunt]
+lasts = 2400
+finds = 0.2
+round = 2.2
+
+[submarine]
+speed = 4
+# How far off the way ahead it lies, and how far ahead.
+ahead = 15
+aside = [0.6, 3.4]
+fires = 2.6
+fan = 0.05
+fish = 4
+# Chance in a minute that an escort in reach finds it.
+found = 0.18
+reach = 3
+# Km that a report of it is wrong by.
+wrong = 5
+
+[boat]
+speed = 32
+from = 15
+fires = 1.5
+fish = 2
+
+[harm]
+# Above `lost` a ship goes down in the end. Below it her crew wins, a share an hour, twice as fast with a destroyer beside her.
+lost = 0.62
+gains = 0.5
+pumps = 0.12
+burns = 0.5
+quench = 0.5
+# Chance in an hour that a ship by herself is found and hit, and one with a destroyer.
+alone = 0.22
+guarded = 0.05
+# The same close under the coast of Tunisia, where Brisbane Star went. Aircraft and boats let her be in French waters.
+coast = 0.04
+# With a destroyer beside her a crew wins up to this much water.
+saved = 0.8
+# One that steams on by herself under the coast gains water from this much on: nobody helps, and she does not stop. An estimate.
+strained = 0.6
+# What a late ship counts for in the end, under the coast and elsewhere.
+arrives = [0.87, 0.5]
+
+[staff]
+# Seconds until the staff does something: turns for tracks, moves the screen, sends the fighters.
+turns = 48
+screen = 110
+air = 150
+# And the squadrons that are not in the air.
+scramble = 260
+# Squadrons that it keeps up when nothing is in sight.
+patrol = 2

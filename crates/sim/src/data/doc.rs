@@ -197,6 +197,9 @@ impl Doc {
 }
 
 impl<'a> Table<'a> {
+    pub fn has(&self, key: &str) -> bool {
+        self.rows.contains_key(key)
+    }
     pub fn get<T: Value>(&self, key: &str) -> Result<T, String> {
         let (&key, v) = self
             .rows

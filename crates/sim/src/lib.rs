@@ -23,6 +23,7 @@ mod long;
 pub mod loyalty;
 mod map;
 mod march;
+pub mod open;
 mod path;
 pub mod purpose;
 mod rail;

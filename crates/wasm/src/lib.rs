@@ -1,4 +1,6 @@
 //! The browser's door into the sim. Numbers in, pointers out. No rules live here.
+mod sea;
+
 use cna_sim::catalog::catalog;
 use cna_sim::data::load;
 use cna_sim::view::Views;

@@ -1,0 +1,87 @@
+# The sea between Sardinia, Tunisia and Sicily, and the day. After https://en.wikipedia.org/wiki/Operation_Pedestal and
+# https://en.wikipedia.org/wiki/Operation_Pedestal_orders_of_battle, read in December 2026. What neither of them says is an estimate.
+[war]
+name = "The Narrows"
+from = "1942-08-12"
+# British time that day, two hours ahead of Greenwich: the sun set at 20:10.
+start = "07:40"
+end = "29:30"
+dusk = "19:50"
+dark = "21:00"
+# The corner of the map, north and west, and km in a degree of latitude and longitude here.
+north = 39.4
+west = 6.2
+lat = 111.1
+lon = 88.0
+size = [500, 340]
+# Off Kelibia, round Cape Bon. The first ships were attacked there from 00:20 on 13 August.
+goal = [36.9, 11.27]
+within = 5
+sides = ["Allies", "Axis"]
+flags = ["commonwealth", "axis"]
+
+# Coasts from the map, in degrees north and east. Rough on purpose: ships keep well clear of them.
+[coast.tunisia]
+name = "Tunisia"
+points = [
+  [36.95, 6.2], [37.09, 6.45], [36.9, 6.95], [36.93, 7.25], [37.08, 7.38], [36.91, 7.77], [36.83, 8.05], [36.94, 8.24],
+  [36.9, 8.44], [36.96, 8.76], [37.06, 9.0], [37.23, 9.21], [37.26, 9.45], [37.33, 9.75], [37.34, 9.87], [37.25, 9.94],
+  [37.22, 10.05], [37.24, 10.2], [37.17, 10.28], [37.08, 10.2], [37.0, 10.2], [36.88, 10.34], [36.82, 10.31], [36.72, 10.4],
+  [36.77, 10.55], [36.88, 10.66], [37.03, 10.86], [37.08, 11.04], [36.98, 11.08], [36.84, 11.12], [36.68, 10.98], [36.53, 10.86],
+  [36.43, 10.7], [36.38, 10.55], [36.1, 10.45], [35.9, 10.6], [35.7, 10.7], [35.0, 10.7], [35.0, 6.2],
+]
+[coast.sicily]
+name = "Sicily"
+points = [
+  [38.03, 12.5], [38.18, 12.73], [38.04, 12.87], [38.05, 13.1], [38.2, 13.3], [38.0, 13.6], [37.3, 13.6], [37.5, 13.08],
+  [37.57, 12.66], [37.65, 12.55], [37.8, 12.43], [37.93, 12.45],
+]
+[coast.sardinia]
+name = "Sardinia"
+points = [
+  [39.7, 8.4], [39.3, 8.4], [39.1, 8.5], [38.95, 8.6], [38.865, 8.65], [38.88, 8.85], [38.98, 9.0], [39.2, 9.05], [39.2, 9.2],
+  [39.12, 9.4], [39.1, 9.52], [39.3, 9.6], [39.7, 9.65],
+]
+[coast.galita]
+name = "Galita"
+points = [[37.535, 8.9], [37.54, 8.95], [37.515, 8.96], [37.51, 8.91]]
+[coast.zembra]
+name = "Zembra"
+points = [[37.14, 10.79], [37.14, 10.82], [37.115, 10.82], [37.115, 10.79]]
+[coast.pantelleria]
+name = "Pantelleria"
+points = [[36.84, 11.95], [36.82, 12.04], [36.75, 12.05], [36.74, 12.0], [36.79, 11.93]]
+[coast.marettimo]
+name = "Marettimo"
+points = [[38.0, 12.04], [37.99, 12.08], [37.95, 12.09], [37.95, 12.05]]
+[coast.favignana]
+name = "Favignana"
+points = [[37.95, 12.27], [37.95, 12.36], [37.92, 12.37], [37.91, 12.3]]
+
+# Water that ships cannot cross. The Skerki Bank and the rocks of the Sorelle.
+[shoal.skerki]
+name = "Skerki Bank"
+points = [[37.86, 10.72], [37.9, 10.95], [37.8, 11.0], [37.73, 10.8]]
+[shoal.cani]
+name = "Cani Rocks"
+points = [[37.36, 10.11], [37.36, 10.14], [37.34, 10.14], [37.34, 10.11]]
+
+# Close under the Tunisian coast to Cape Bon, as Brisbane Star went on 13 August.
+[shore]
+path = [[37.42, 9.8], [37.39, 10.1], [37.27, 10.35], [37.2, 10.7], [37.17, 11.0], [37.08, 11.18], [36.95, 11.25]]
+
+[place.bon]
+name = "Cape Bon"
+at = [37.08, 11.04]
+[place.bizerta]
+name = "Bizerta"
+at = [37.27, 9.87]
+[place.trapani]
+name = "Trapani"
+at = [38.02, 12.52]
+[place.cagliari]
+name = "Cagliari"
+at = [39.22, 9.12]
+[place.tunis]
+name = "Tunis"
+at = [36.81, 10.18]

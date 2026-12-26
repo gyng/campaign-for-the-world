@@ -1,5 +1,7 @@
 //! Plays wars with nobody watching: `cna play 3` tells one, `cna sweep 12 fight.pace=0.4` counts many,
-//! `cna skies 48` tells who had the sky and what it cost, `cna quarters 48` tells how the quarters of a city fell, `cna front 8` shows how far east the first side is over a long war, and `cna map` draws the ground. `scenario=compass` on any of them picks another campaign, and `ruleset=1` other rules.
+//! `cna skies 48` tells who had the sky and what it cost, `cna quarters 48` tells how the quarters of a city fell, `cna front 8` shows how far east the first side is over a long war, and `cna map` draws the ground. `cna sea 60` plays the open sea. `scenario=compass` on any of them picks another campaign, and `ruleset=1` other rules.
+mod sea;
+
 use cna_sim::data::{load, rules, theatres};
 use cna_sim::{Command, Event, Game, What};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -13,6 +15,14 @@ fn main() {
             .iter()
             .any(|n| c.starts_with(n))
     });
+    // The open sea is a game of its own, with its own numbers.
+    if words.first().is_some_and(|w| w == "sea") {
+        if let Err(e) = sea::main(&words[1..], &changes) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if let Err(e) = load(None, &changes) {
         eprintln!("{e}");
         std::process::exit(1);

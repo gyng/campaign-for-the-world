@@ -1,6 +1,6 @@
 //! Everything tunable, read from `data/*.toml`. The files are built in, and `load` swaps in others
 //! while the program runs, so a new number needs no compiler. Notes on each number are in the files.
-mod doc;
+pub(crate) mod doc;
 use crate::event::{EventRow, Names, Term};
 use doc::Doc;
 pub(crate) use doc::Table;
