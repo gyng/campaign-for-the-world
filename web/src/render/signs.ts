@@ -6,6 +6,9 @@
 // - American: FM 21-30, October 1943. These are the boxes that NATO took over.
 // - Italian and Turkish: FM 30-22, "Foreign Conventional Signs and Symbols", July 1942.
 // - Soviet: "Handbook on USSR Military Forces", TM 30-430, chapter XII, October 1946.
+// Ship and aircraft profiles after ONI 201, ONI 223 and the Army–Navy Aircraft Recognition Manual.
+// Air staffs also after the 1943 Pocket Book on the German Army §47 and FM 30-22. RAF plaques after
+// Historic England, Military Command and Control, vol. 3 §10.4. NATO tracks after MIL-STD-2525B Change 2.
 import type { Face } from "./face.ts";
 
 export type Stroke = { d: string; solid?: boolean };

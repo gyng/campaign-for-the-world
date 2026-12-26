@@ -1,7 +1,7 @@
 // The menu page that starts a war against the computer: which campaign, which side, and how good the computer is. All else
 // is on a page of its own behind one line, because most players never change it.
 import { PROTOTYPE } from "../data/narrows.ts";
-import { SEA_KEY } from "../sea/link.ts";
+import { BATTLES } from "../data/battles.ts";
 import { ChevronRight, Eye, Info } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { countries } from "../data/flags.ts";
@@ -177,15 +177,17 @@ export function Campaigns({
         ))}
         {sea && (
           <div role="tabpanel" aria-label={PROTOTYPE.shelf} inert={tab !== shelves.length}>
-            <article>
-              <button onClick={() => (location.search = `?campaign=${SEA_KEY}`)}>
-                {PROTOTYPE.name}
-                <small>
-                  {PROTOTYPE.tag}, {PROTOTYPE.year}
-                </small>
-                <span>{PROTOTYPE.line}</span>
-              </button>
-            </article>
+            {BATTLES.map(({ shelf: item }) => (
+              <article key={item.key}>
+                <button onClick={() => (location.search = `?campaign=${item.key}`)}>
+                  {item.name}
+                  <small>
+                    {item.tag}, {item.year}
+                  </small>
+                  <span>{item.line}</span>
+                </button>
+              </article>
+            ))}
           </div>
         )}
       </div>

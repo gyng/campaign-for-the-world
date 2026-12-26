@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Camera } from "./camera.ts";
 import { ZONE } from "./front.ts";
-import type { Ground } from "./ground.ts";
+import type { SkyMap } from "./front.ts";
 import { dice } from "./noise.ts";
 
 const [LOW, HIGH] = [3.2, 5.0];
@@ -19,6 +19,10 @@ const [FEW, WHOLE] = [6, 60];
 
 const VERTEX = `varying vec3 at;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const COVER = `
+float coverAt(vec2 g,float time) {
+  return grain(g * 0.16 - vec2(time * 0.05, time * 0.012)) * 0.65 + grain(g * 0.45 - vec2(time * 0.07, 0.0)) * 0.35;
+}`;
 const FRAGMENT = `precision highp sampler3D;
 uniform sampler2D dots; uniform sampler3D puffs;
 uniform float time, strength, steps; uniform vec3 rain; uniform vec2 size, screen; uniform vec3 sun, light, glow, low;
@@ -26,10 +30,11 @@ varying vec3 at;
 const float LOW = ${LOW.toFixed(2)}, HIGH = ${HIGH.toFixed(2)};
 ${ZONE}
 float grain(vec2 p) { return texture2D(dots, p / 64.0).r; }
+${COVER}
 float body(vec3 p, float wet) {
   // The same drift as the shadows on the ground.
   vec2 g = p.xz - sun.xz / sun.y * p.y;
-  float cover = grain(g * 0.16 - vec2(time * 0.05, time * 0.012)) * 0.65 + grain(g * 0.45 - vec2(time * 0.07, 0.0)) * 0.35;
+  float cover = coverAt(g,time);
   float h = (p.y - LOW) / (HIGH - LOW);
   float dome = smoothstep(0.0, 0.18, h) * (1.0 - smoothstep(0.35, 1.0, h));
   float shape = smoothstep(0.52 - wet * 0.15, 0.82 - wet * 0.1, cover) * dome;
@@ -98,9 +103,10 @@ export class Clouds {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private strength = 0;
 
-  constructor(ground: Ground, soft: THREE.Data3DTexture) {
+  constructor(ground: SkyMap, soft: THREE.Data3DTexture) {
     const { width, depth } = ground;
     const material = new THREE.ShaderMaterial({
+      defines: ground.ocean ? { OCEAN: 1 } : {},
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,

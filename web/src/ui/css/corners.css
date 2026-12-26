@@ -404,3 +404,21 @@
 .newsroom:focus {
   outline: none;
 }
+
+#todo .progress {
+  display: flex;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  margin-top: 4px;
+  background: #14110a99;
+}
+#todo .progress i:first-child {
+  background: var(--good);
+}
+#todo .progress i:nth-child(2) {
+  background: var(--amber);
+}
+#todo .progress i:last-child {
+  background: var(--bad);
+}

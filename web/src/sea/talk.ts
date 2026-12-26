@@ -1,3 +1,4 @@
+import { BATTLES } from "../data/battles.ts";
 // Who speaks up at sea, and when: the lookout on the bridge and the fighter pilots. One voice at a time, warnings first, and
 // only words that are true at that moment. The recordings are played as they are.
 import { CALLS, PILOTS } from "../data/sound.ts";
@@ -47,6 +48,8 @@ export class Talk {
     return true;
   }
   private call(key: string, from?: Contact) {
+    const rules = BATTLES[this.day.battle]?.voices;
+    if (rules && !rules.calls.includes(key)) return false;
     const c = CALLS[key];
     if (c.at) {
       if (!from) return false;
@@ -55,8 +58,23 @@ export class Talk {
     }
     return this.ask({ file: c.file, gain: 1, rank: 2 }, STALE.call);
   }
+  private present() {
+    const { day } = this;
+    const rules = BATTLES[day.battle]?.voices;
+    return day.flights.some(
+      (f) =>
+        f.side === 0 &&
+        f.stand === "air" &&
+        (!rules ||
+          (day.passage[7] > 0 &&
+            f.task !== "home" &&
+            Math.hypot(f.x - day.passage[8], f.y - day.passage[9]) < rules.range &&
+            (f.task === "raid" || Math.hypot(f.x - day.passage[8], f.y - day.passage[9]) < 7))),
+    );
+  }
   private pilot(when: string, who?: string, late = 0) {
-    if (!this.day.flights.some((f) => f.side === 0 && f.stand === "air")) return false;
+    const rules = BATTLES[this.day.battle]?.voices;
+    if (!this.present() || (rules && !rules.pilots.includes(when))) return false;
     const fits = (p: Pilot) => p.when === when && (!who || p.who === who);
     const list = PILOTS.filter(fits).sort(
       (a, b) => (this.said.get(a.file) ?? -999) - (this.said.get(b.file) ?? -999),
@@ -126,7 +144,11 @@ export class Talk {
       this.next = clock + BORED[0] + Math.random() * BORED[1];
       this.pilot("idle");
     }
-    this.queue = this.queue.filter((l) => clock - l.at < LATE + (l.rank === 1 ? 2 : 0));
+    this.queue = this.queue.filter(
+      (l) =>
+        (l.rank === 2 || !BATTLES[day.battle]?.voices || this.present()) &&
+        clock - l.at < LATE + (l.rank === 1 ? 2 : 0),
+    );
     if (this.busy || clock < this.free) return;
     const [first] = this.queue.filter((l) => clock >= l.at).sort((a, b) => b.rank - a.rank || a.at - b.at);
     if (!first) return;

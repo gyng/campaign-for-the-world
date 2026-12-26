@@ -4,6 +4,11 @@ import * as THREE from "three";
 import type { Camera } from "./camera.ts";
 import type { Ground } from "./ground.ts";
 
+export type SkyMap = Pick<Ground, "width" | "depth" | "dots" | "height"> & {
+  uniforms: Pick<Ground["uniforms"], "storm" | "shower" | "falls" | "size" | "time">;
+  ocean?: boolean;
+};
+
 const TOP = 4.4;
 const STEPS = 12;
 /** Camera distance at which it thins out for the specks of weather.ts, and at which all of it shows. */
@@ -13,6 +18,9 @@ const [CLOSE, FULL] = [10, 34];
 export const ZONE = `
 uniform sampler2D falls; uniform vec2 land;
 float zone(vec3 sky, vec2 p, float time) {
+  #ifdef OCEAN
+  p.x=mod(p.x+p.y*.37-time*.36,96.);
+  #endif
   float x = p.x + sin(p.y * 0.31 + time * 0.05) * 1.6 + sin(p.y * 0.83 - time * 0.09) * 0.9;
   return sky.x * smoothstep(sky.y - 3.0, sky.y + 3.0, x) * (1.0 - smoothstep(sky.z - 3.0, sky.z + 3.0, x));
 }
@@ -87,6 +95,9 @@ void main() {
   }
   float a = 1.0 - through;
   if (a < 0.004) discard;
+  #ifdef OCEAN
+  clear*=.45;
+  #endif
   gl_FragColor = vec4(sum / a, a * clear * mix(0.4, mix(0.94, 0.8, wet), far));
   #include <colorspace_fragment>
 }`;
@@ -94,10 +105,11 @@ void main() {
 export class Front {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
-  constructor(ground: Ground, puffs: THREE.Data3DTexture) {
+  constructor(ground: SkyMap, puffs: THREE.Data3DTexture) {
     const { width, depth, dots } = ground;
     const { storm, shower, time } = ground.uniforms;
     const material = new THREE.ShaderMaterial({
+      defines: ground.ocean ? { OCEAN: 1 } : {},
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,

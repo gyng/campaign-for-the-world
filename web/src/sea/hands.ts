@@ -147,6 +147,8 @@ export class Hands {
   }
   private tap(hit: Hit, at: Point | null, x: number, y: number) {
     const { bridge } = this;
+    if (hit?.kind === "fix") return bridge.fix();
+    if (hit?.kind === "ship") return bridge.showShip(hit.id);
     if (bridge.smoking) return void (at && bridge.smoke(at));
     if (hit?.kind === "flight") return bridge.pick(hit.id);
     if (!bridge.chosen.size) {
@@ -165,17 +167,22 @@ export class Hands {
   }
   private key(e: KeyboardEvent) {
     const { bridge } = this;
-    if (bridge.menu || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (bridge.menu || bridge.day.hud.over || e.ctrlKey || e.metaKey || e.altKey) return;
     const keys: Record<string, () => void> = {
       " ": () => bridge.pause(),
       q: () => bridge.turn(-45),
       e: () => bridge.turn(45),
-      t: () => bridge.comb(),
+      t: () => (bridge.battle.individual ? bridge.steer() : bridge.comb()),
+      b: () => bridge.call(),
+      a: () => !bridge.chosen.size && !bridge.smoking && !e.repeat && bridge.answer(true),
+      d: () => !bridge.chosen.size && !bridge.smoking && !e.repeat && bridge.answer(false),
+      s: () => bridge.screen([bridge.day.lead.fx, bridge.day.lead.fy], 0),
       r: () => bridge.resumeCourse(),
       f: () => bridge.chase(),
       h: () => bridge.hunt(),
       g: () => bridge.star(),
-      v: () => bridge.day.hud.gloom > 0 && bridge.day.hud.pots > 0 && bridge.aimSmoke(),
+      v: () =>
+        bridge.battle.night && bridge.day.hud.gloom > 0 && bridge.day.hud.pots > 0 && bridge.aimSmoke(),
       c: () => {
         bridge.above = !bridge.above;
         bridge.touch();
@@ -185,10 +192,13 @@ export class Hands {
       "=": () => this.zoom(0.8, innerWidth / 2, innerHeight / 2),
       "-": () => this.zoom(1.25, innerWidth / 2, innerHeight / 2),
     };
-    const squadron = bridge.mine[Number(e.key) - 1];
-    const act = squadron
-      ? () => bridge.pick(squadron.id)
-      : keys[e.key.length > 1 ? e.key : e.key.toLowerCase()];
+    const squadron = bridge.battle.carriers && bridge.mine[Number(e.key) - 1];
+    const ship = bridge.battle.individual && bridge.day.ships[Number(e.key) - 1];
+    const act = ship
+      ? () => bridge.showShip(ship.id)
+      : squadron
+        ? () => bridge.pick(squadron.id)
+        : keys[e.key.length > 1 ? e.key : e.key.toLowerCase()];
     if (!act) return;
     e.preventDefault();
     act();

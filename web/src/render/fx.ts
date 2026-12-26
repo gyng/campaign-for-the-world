@@ -127,6 +127,17 @@ const LOOKS = {
     glow: 0,
     fall: 0,
   },
+  spray: {
+    colour: "#cedeeb",
+    to: "#ffffff",
+    size: 0.094,
+    grow: 2.4,
+    alpha: 0.68,
+    life: 0.43,
+    rise: 0.39,
+    glow: 0,
+    fall: 2.1,
+  },
   splash: {
     colour: "#dfeeea",
     to: "#f2f6ee",

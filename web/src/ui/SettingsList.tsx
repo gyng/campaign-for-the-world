@@ -80,6 +80,7 @@ const DRAWN: Record<Signs, { name: string; about: string }> = {
     name: "American",
     about: "The American boxes of 1943, which NATO took over, for everybody.",
   },
+  italian: { name: "Italian", about: "Italian flags and pennants for everybody." },
   soviet: { name: "Soviet", about: "The headquarters flags of the Red Army, for everybody." },
 };
 /** The settings that are on or off. */

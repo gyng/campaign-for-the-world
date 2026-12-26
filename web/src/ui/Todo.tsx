@@ -1,3 +1,4 @@
+import { Check, Checklist } from "./Checklist.tsx";
 // The list `steps.ts` works out, with boxes to tick. When a chain is finished the player picks the next one.
 import { useEffect, useState } from "react";
 import { hint } from "../data/touch.ts";
@@ -11,19 +12,11 @@ import { type Chain, type Step, steps } from "./steps.ts";
 const LINES = 3;
 /** Seconds a finished line stays, struck out. */
 const LINGER = 4;
-/** From here an issue is red. */
-const GRAVE = 70;
 const FOLD = "africa.todo";
 
 export function Todo() {
   const desk = useDesk();
   const [folded, setFolded] = useState(localStorage.getItem(FOLD) === "folded");
-  /** The list of what is wrong is open instead. */
-  const [wrong, look] = useState(false);
-  /** The issue that is written out, or else the first. */
-  const [asked, ask] = useState("");
-  const bad = issues(desk);
-  const told = bad.slice(0, MOST).find((i) => i.id === asked) ?? bad[0];
   /** The chain in hand, or none while the player picks. */
   const { chores } = desk;
   const { picked } = chores;
@@ -69,75 +62,40 @@ export function Todo() {
     setFolded(!folded);
   };
   return (
-    <section id="todo" aria-label="To do">
-      <header>
-        <Tip text={folded ? "Show what to do next" : "Hide the list"}>
-          <button
-            aria-expanded={!folded}
-            aria-pressed={!wrong}
-            onClick={wrong && !folded ? () => look(false) : fold}
-          >
-            {mine?.title ?? "To do"}
-          </button>
-        </Tip>
-        <Tip text="The worst things wrong right now">
-          <button
-            aria-pressed={wrong}
-            onClick={() => {
-              if (folded) fold();
-              look(folded || !wrong);
-            }}
-          >
-            Issues{bad.length > 0 && <b className="count">{Math.min(bad.length, MOST)}</b>}
-          </button>
-        </Tip>
-        {mine && !folded && !wrong && (
+    <Checklist
+      folded={folded}
+      fold={fold}
+      title={mine?.title}
+      problems={issues(desk)
+        .slice(0, MOST)
+        .map((i) => ({ ...i, title: <Rich text={i.title} /> }))}
+      extra={
+        mine && (
           <Tip text="Follow something else">
             <button className="other" onClick={() => pick(null)}>
               {OTHER}
             </button>
           </Tip>
-        )}
-      </header>
-      {!folded && wrong && (
-        <ul>
-          {bad.slice(0, MOST).map((i, n) => (
-            <li key={i.id} className={`issue ${i.grave >= GRAVE ? "urgent" : ""}`}>
-              <span className="dim">{n + 1}</span>
-              <Tip text={i.how}>
-                <button onClick={() => (ask(i.id), i.go())}>
-                  <b>
-                    <Rich text={i.title} />
-                  </b>
-                  {i === told && <p>{i.how}</p>}
-                </button>
-              </Tip>
-            </li>
-          ))}
-          {!bad.length && <li className="ask">Nothing is wrong just now</li>}
-        </ul>
-      )}
-      {!folded && !wrong && (
-        <ul>
-          {shown.map((s) => (
-            <Line key={s.id} step={s} done={isDone(s)} how={s === inHand} urgent={trouble.includes(s)} />
-          ))}
-          {offers.length > 0 && <li className="ask">{NEXT}</li>}
-          {offers.map((c) => (
-            <li key={c.id} className="offer">
-              <button onClick={() => pick(c.id)}>
-                <b>{c.title}</b>
-                <span className="dim">{c.why}</span>
-              </button>
-            </li>
-          ))}
-          <Line step={goal} done={isDone(goal)} />
-        </ul>
-      )}
-    </section>
+        )
+      }
+    >
+      {" "}
+      {shown.map((s) => (
+        <Line key={s.id} step={s} done={isDone(s)} how={s === inHand} urgent={trouble.includes(s)} />
+      ))}
+      {offers.length > 0 && <li className="ask">{NEXT}</li>}
+      {offers.map((c) => (
+        <li key={c.id} className="offer">
+          <button onClick={() => pick(c.id)}>
+            <b>{c.title}</b>
+            <span className="dim">{c.why}</span>
+          </button>
+        </li>
+      ))}
+      <Line step={goal} done={isDone(goal)} />
+    </Checklist>
   );
 }
-
 function Line({ step, done, how, urgent }: { step: Step; done: boolean; how?: boolean; urgent?: boolean }) {
   const desk = useDesk();
   const { where, have, want } = step;
@@ -156,12 +114,8 @@ function Line({ step, done, how, urgent }: { step: Step; done: boolean; how?: bo
     </button>
   );
   return (
-    <li className={`${done ? "done" : ""} ${urgent ? "urgent" : ""}`}>
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="13" height="13" rx="2" />
-        {done && <path d="M4 8.300l2.800 2.900L12.300 4.800" />}
-      </svg>
+    <Check done={done} urgent={urgent}>
       {where ? <Tip text="Look there">{text}</Tip> : text}
-    </li>
+    </Check>
   );
 }

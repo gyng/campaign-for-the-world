@@ -1,6 +1,7 @@
 // The air war of a campaign with airfields: how many aircraft there are, where they are based, what they do, and what they bomb.
 // See skies.rs in the sim.
 import { Bomb, Crosshair, Info, Minus, Plus, X } from "lucide-react";
+import { trackSign } from "../render/tracks.ts";
 import type { ReactNode } from "react";
 import { TOUCH } from "../data/touch.ts";
 import { MISSIONS, days, mention, percent } from "../data/words.ts";
@@ -165,7 +166,23 @@ function Bases() {
 
 /** The panel for the aircraft. */
 export function AirWar() {
-  const { session } = useDesk();
+  const { session, settings } = useDesk();
+  const icon = (craft: "fighter" | "levelBomber") => {
+    const sign = trackSign({ symbol: "plane", craft }, settings.signs);
+    return (
+      <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true">
+        {sign.strokes.map((s) => (
+          <path
+            key={s.d}
+            d={s.d}
+            stroke="currentColor"
+            strokeWidth={sign.pen}
+            fill={s.solid ? "currentColor" : "none"}
+          />
+        ))}
+      </svg>
+    );
+  };
   const { hud, catalog, watching } = session;
   const n = Math.round;
   const lost = [
@@ -227,13 +244,13 @@ export function AirWar() {
       </p>
       {!watching && (
         <>
-          <h3>Fighters</h3>
+          <h3>{icon("fighter")} Fighters</h3>
           <Share
             job={0}
             name="On guard"
             about="They keep enemy bombers off your troops. The others escort your bombers."
           />
-          <h3>Bombers</h3>
+          <h3>{icon("levelBomber")} Bombers</h3>
           {JOBS.slice(1).map((k, i) => (
             <Share
               key={k}

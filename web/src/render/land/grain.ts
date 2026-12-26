@@ -186,19 +186,21 @@ function edges(easel: Easel, plots: Record<string, { value: unknown }>, wide: nu
 
 /** The shaders that `grain` uses. */
 export const graining = (green: boolean) => [TINTS, SLOPES, DOTS, ...(green ? [CROWNS, PLOTS] : [])];
+function tile(easel: Easel, shader: string) {
+  const t = new THREE.WebGLRenderTarget(SIZE, SIZE, {
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    generateMipmaps: true,
+    anisotropy: 8,
+    depthBuffer: false,
+  });
+  return easel.paint(t, shader, {}).texture;
+}
+export const skyDots = (renderer: THREE.WebGLRenderer) => tile(new Easel(renderer), DOTS);
 export function grain(renderer: THREE.WebGLRenderer, green: Green | undefined) {
   const easel = new Easel(renderer);
-  const make = (shader: string) => {
-    const t = new THREE.WebGLRenderTarget(SIZE, SIZE, {
-      wrapS: THREE.RepeatWrapping,
-      wrapT: THREE.RepeatWrapping,
-      minFilter: THREE.LinearMipmapLinearFilter,
-      generateMipmaps: true,
-      anisotropy: 8,
-      depthBuffer: false,
-    });
-    return easel.paint(t, shader, {}).texture;
-  };
+  const make = (shader: string) => tile(easel, shader);
   const plots = green && Object.fromEntries(Object.entries(green.plots).map(([k, value]) => [k, { value }]));
   return {
     tints: make(TINTS),

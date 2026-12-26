@@ -213,7 +213,7 @@ function navy(k: Kit, a: Edge, b: Edge) {
     );
 }
 /** Grumman's first cat in British hands: stubby, square and round in the nose. */
-function martlet() {
+function martlet(buffalo = false) {
   const k = new Kit(PLAIN);
   k.tube([
     [3.0, 0, 0.62, 0.62],
@@ -246,10 +246,12 @@ function martlet() {
     [1.15, -0.55, 0.22, 5.75, 0.16],
   ];
   panel(k, root, tip);
-  navy(k, root, tip);
-  onWings(k, root, tip, roundel(0.7, 0.35, 4.3));
-  onSides(k, flank(0.42, -2.1, 0.12), 0.44, 0.08, -2.1);
-  flash(k, -4.1, 0.95, 0.07, 0.55);
+  if (!buffalo) {
+    navy(k, root, tip);
+    onWings(k, root, tip, roundel(0.7, 0.35, 4.3));
+    onSides(k, flank(0.42, -2.1, 0.12), 0.44, 0.08, -2.1);
+    flash(k, -4.1, 0.95, 0.07, 0.55);
+  }
   panel(k, [-3.5, -4.7, 0.42, 0.08, 0.12], [-3.7, -4.6, 0.42, 2.0, 0.07]);
   k.side(
     [
@@ -261,6 +263,14 @@ function martlet() {
     -0.05,
     0.05,
   );
+  if (buffalo) {
+    k.tube([
+      [2.7, 0, 0.82, 0.83],
+      [0, -0.08, 0.95, 0.8],
+      [-3, 0, 0.48, 0.34],
+    ]);
+    return k.stretch(0.93).own(SLATE);
+  }
   return k.own(SEA);
 }
 /** Two men in a long cabin, and the wings of a larger aircraft than the others. */
@@ -557,11 +567,86 @@ function mc202() {
   return k.own("#b79c6c");
 }
 
-export const SEA_SHIPS = { carrier: carrier(), colony: colony(), escort: escort(), tanker: tanker() };
+function capital(quad: boolean) {
+  const length = quad ? 2 : 2.12;
+  const guns = quad ? 4 : 2;
+  return whole([
+    plan(-length, length, 0.26, -0.12, 0.02, BOOT),
+    plan(-length, length, 0.27, 0.02, 0.22, GREY),
+    plan(-length + 0.04, length - 0.04, 0.25, 0.22, 0.235, "#897d68"),
+    ...turret(1.26, 0.27, 1, guns, 1.55),
+    box([0.4, 0.12, 0.25], [0.89, 0.29, 0], GREY),
+    ...turret(0.92, 0.38, 1, 2, 1.4),
+    ...turret(-1.16, 0.27, -1, guns, 1.55),
+    box([1.57, 0.12, 0.32], [-0.09, 0.29, 0], HOUSE),
+    box([0.35, 0.33, 0.29], [0.55, 0.5, 0], GREY),
+    box([0.28, 0.06, 0.36], [0.56, 0.67, 0], HOUSE),
+    box([0.025, 0.04, 0.22], [0.7, 0.66, 0], DARK),
+    box([0.28, 0.19, 0.24], [-0.71, 0.44, 0], GREY),
+    pole(0.015, 0.69, [0.41, 0.79, 0]),
+    pole(0.012, 0.64, [-0.62, 0.68, 0]),
+    ...[0.15, -0.36].flatMap((x) => [
+      rod(0.095, 0.37, [x, 0.53, 0], HOUSE, quad ? 0 : 0.11),
+      rod(0.1, 0.04, [x - (quad ? 0 : 0.02), 0.71, 0], TOP),
+    ]),
+    ...flak([0.62, 0.28, -0.35, -0.68], 0.36, 0.19),
+    ...boats([-0.1], 0.39, 0.16),
+  ]).scale(1.3 / length, 1.3 / length, 1.3 / length);
+}
+
+function twin(singleFin: boolean) {
+  const k = new Kit(PLAIN);
+  const width = singleFin ? 1.2 : 0.86;
+  k.tube([
+    [8, 0, 0.5, 0.45],
+    [6, 0, width, width],
+    [0, 0, width, width],
+    [-6, 0.2, 0.7, 0.58],
+    [-11, 0.5, 0.24, 0.15],
+  ]);
+  k.hull(
+    [
+      [6, 0.8, 0.6],
+      [5, 1.56, 0.5],
+      [3, 1.5, 0.5],
+      [2, 0.9, 0.6],
+    ],
+    GLASS,
+  );
+  panel(k, [4, -1.6, 0, 0.45, 0.72], [0.8, -1.1, 0.6, 12.5, 0.18]);
+  radial(k, 5, 0, 3.9, 0.84, 6, 1.9);
+  panel(k, [-7, -10.6, 0.5, 0.1, 0.2], [-8.5, -10.4, 0.7, 4.6, 0.1]);
+  for (const z of singleFin ? [0] : [-3.7, 3.7]) {
+    const top = singleFin ? 4 : 2.6;
+    k.side(
+      [
+        [-7, 0.5],
+        [-9.5, top],
+        [-10.7, top],
+        [-11, 0.4],
+      ],
+      z - 0.1,
+      z + 0.1,
+    );
+  }
+  return k.own(singleFin ? "#53665b" : "#79867e").done();
+}
+
+export const SEA_SHIPS = {
+  carrier: carrier(),
+  colony: colony(),
+  escort: escort(),
+  tanker: tanker(),
+  kgv: capital(true),
+  renown: capital(false),
+};
 /** With half of the span in metres, where the ribbons of vapour begin. */
 export const SEA_PLANES = {
   seaHurricane: hurricane(false).stretch(0.96).own("#8a9390").done(),
   martlet: martlet().done(),
+  buffalo: martlet(true).done(),
+  g3m: twin(false),
+  g4m: twin(true),
   fulmar: fulmar().done(),
   ju88: ju88().done(),
   sm79: sm79().done(),

@@ -5,7 +5,16 @@ import type { Skill, Temper } from "../sim/session.ts";
 
 export const PIECES = ["models", "counters", "both"] as const;
 export type Pieces = (typeof PIECES)[number];
-export const SIGNS = ["nato", "period", "german", "british", "japanese", "american", "soviet"] as const;
+export const SIGNS = [
+  "nato",
+  "period",
+  "german",
+  "british",
+  "japanese",
+  "american",
+  "soviet",
+  "italian",
+] as const;
 export const MAPS = ["land", "both", "paper"] as const;
 /** Frames in a second, or no limit. */
 export const RATES = [30, 60, 144, 0] as const;

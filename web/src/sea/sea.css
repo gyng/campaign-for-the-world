@@ -134,30 +134,20 @@
 .sea #tools b {
   font-size: 18px;
 }
-.sea-top .behind {
+.sea #todo {
+  text-shadow: var(--lift);
+}
+.sea #todo li {
+  margin-bottom: 6px;
+}
+.passage {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.sea kbd {
+  font: 600 11px var(--sans);
   color: var(--amber);
-}
-.sea-top .lost {
-  color: var(--bad);
-}
-.sea-top .bar {
-  display: flex;
-  height: 5px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #14110a99;
-}
-.sea-top .bar i {
-  flex-basis: 0;
-}
-.sea-top .bar .safe {
-  background: var(--good);
-}
-.sea-top .bar .behind {
-  background: var(--amber);
-}
-.sea-top .bar .lost {
-  background: #8d3325;
 }
 .sea-news {
   position: absolute;
@@ -177,10 +167,10 @@
   text-shadow: var(--lift);
   animation: sea-in 0.25s ease-out;
 }
-.sea-news p:first-child:not(.hint) {
+.sea-news p:first-child {
   font-size: 19px;
 }
-.sea-news p:not(:first-child, .hint) {
+.sea-news p:not(:first-child) {
   opacity: 0.75;
 }
 .sea-news .bad {
@@ -189,14 +179,7 @@
 .sea-news .good {
   color: #cfe8a8;
 }
-.sea-news .hint {
-  margin-top: 4px;
-  padding: 6px 12px;
-  border-radius: 5px;
-  background: #1b1a15d9;
-  color: var(--amber);
-  text-shadow: none;
-}
+
 @keyframes sea-in {
   from {
     opacity: 0;
@@ -204,10 +187,35 @@
   }
 }
 .sea-ask {
+  width: min(380px, calc(100% - 20px));
   position: relative;
   align-self: flex-end;
   margin: 0 var(--edge) 8px;
   padding: 10px 12px;
+}
+.sea-signs {
+  display: block;
+  margin-bottom: 14px;
+}
+.sea-signs select {
+  background: var(--button);
+  color: var(--ivory);
+  padding: 5px;
+  border-radius: 4px;
+}
+.sea-signs option {
+  background: #1b1a15;
+}
+.sea-ask .row {
+  gap: 5px;
+}
+.sea-ask .row button {
+  padding: 0 7px;
+}
+.sea-ask img {
+  float: left;
+  margin-right: 10px;
+  border-radius: 5px;
 }
 .sea-ask b {
   display: block;
@@ -233,6 +241,30 @@
   column-gap: 20px;
   row-gap: 0;
   flex-wrap: wrap;
+}
+.sea-side {
+  display: contents;
+}
+/* On a large screen the small map has the corner, as on land, and the orders stand on it. */
+@media (min-width: 1101px) {
+  .sea-side {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--mini, 100px) + 8px);
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .sea #strip.many {
+    max-width: calc(100vw - 560px);
+  }
+  .sea-ships {
+    max-width: 100%;
+  }
+  /* Fourteen ships have to fit a laptop too. */
+  .sea #strip .sea-ships button {
+    flex-shrink: 1;
+    min-width: 0;
+  }
 }
 .sea-wings,
 .sea-ships {
@@ -285,7 +317,6 @@
 }
 #strip .behind img {
   outline: 2px solid var(--amber);
-  filter: sepia(0.7) saturate(2);
 }
 #strip .sunk img {
   filter: brightness(0.56) saturate(2) hue-rotate(-18deg);
@@ -438,25 +469,26 @@
   .sea #left {
     top: 40px;
     left: 10px;
-    width: 40vw;
+    width: 59vw;
     font-size: 12px;
   }
   .sea #tools {
     top: 34px;
+    max-width: 34vw;
+    flex-wrap: wrap;
+    justify-content: end;
     right: 5px;
   }
   .sea #tools .icon {
     width: min(34px, 9vw);
   }
   .sea-news {
-    top: 100px;
+    top: 165px;
     left: 0;
     right: 0;
   }
-  .sea:has(#left > .lost, #left > .behind) .sea-news {
-    top: 135px;
-  }
-  .sea-news p:first-child:not(.hint) {
+
+  .sea-news p:first-child {
     font-size: 16px;
   }
   .sea-orders {
@@ -489,8 +521,8 @@
   .sea-low:has(.sea-ask) .sea-orders button span {
     display: none;
   }
-  .sea:has(.sea-ask) .sea-news .hint,
-  .sea-news p:not(:first-child, .hint) {
+
+  .sea-news p:not(:first-child) {
     display: none;
   }
   .sea-news {
@@ -498,12 +530,99 @@
     right: 26%;
   }
   .sea #left {
-    width: 24vw;
+    width: 28vw;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .sea-orders .comb,
   .sea-news p {
     animation: none;
+  }
+}
+
+.sea-wings.shore {
+  width: 72px;
+}
+#strip .sea-ships .capital {
+  flex-basis: 82px;
+}
+.sea-end .totals {
+  margin: 0 0 12px;
+  color: var(--amber);
+}
+@media (max-width: 760px) {
+  .sea #todo li {
+    gap: 5px;
+    margin-bottom: 3px;
+  }
+  .sea #todo ul {
+    margin-top: 3px;
+  }
+  .sea .passage {
+    font-size: 11px;
+  }
+  .sea #todo header {
+    gap: 9px;
+  }
+  .sea #strip.many:has(.capital) {
+    column-gap: 0;
+    flex-wrap: nowrap;
+  }
+  .sea-wings.shore {
+    width: 14vw;
+    flex: none;
+  }
+  #strip .sea-ships:has(.capital) button {
+    flex-basis: 13vw;
+  }
+  #strip .sea-ships:has(.capital) .capital {
+    flex-basis: 19vw;
+  }
+  #strip:has(.shore) .sea-ships button {
+    flex-basis: 12vw;
+  }
+  #strip:has(.shore) .sea-ships .capital {
+    flex-basis: 17vw;
+  }
+  .sea-orders {
+    margin-bottom: 4px;
+  }
+  .sea-news p:not(:first-child) {
+    display: none;
+  }
+  .sea:has(#todo [aria-expanded="true"]) .sea-news {
+    top: 235px;
+  }
+}
+@media (max-height: 480px) {
+  .sea .passage {
+    font-size: 11px;
+  }
+  .sea #strip .sea-ships .capital {
+    flex-basis: 66px;
+  }
+  .sea-ask {
+    width: 310px;
+  }
+  .sea-low:has(.capital) .sea-orders {
+    margin-bottom: 0;
+  }
+}
+
+.sea-orders button:focus,
+.sea-ask button:focus {
+  outline: 2px solid var(--amber);
+}
+
+@media (max-height: 480px) and (min-width: 761px) {
+  .sea .pickup {
+    left: auto;
+    right: 0;
+    bottom: 150px;
+    width: 230px;
+  }
+  .sea .pickup img {
+    display: none;
   }
 }

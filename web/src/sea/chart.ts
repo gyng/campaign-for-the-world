@@ -1,11 +1,18 @@
+import { water } from "./tasks.ts";
 // Names and marks over the picture, on a sheet of glass of their own. It also knows what lies under a finger.
+import { raiders } from "../data/tracks.ts";
+import { draw, PIXELS } from "../render/face.ts";
+import { paintTrack, trackSign } from "../render/tracks.ts";
+import { shipCounter } from "./faces.ts";
 import { nameOf, SEA_LOOK, SIDE_LINES, TAGS } from "../data/narrows.ts";
 import type { Bridge } from "./bridge.ts";
-import type { Contact } from "./day.ts";
+import type { Contact, Ship } from "./day.ts";
 import { curve, LIFT } from "./view.ts";
 import { KM } from "./water.ts";
 
 export type Hit =
+  | { kind: "fix" }
+  | { kind: "ship"; id: number }
   | { kind: "course" }
   | { kind: "screen" }
   | { kind: "flight"; id: number }
@@ -67,7 +74,9 @@ export class Chart {
     if (bridge.menu) return;
     // Leave the panel clear as its rows change.
     this.low = innerHeight - 24;
-    for (const item of document.querySelectorAll(".sea-top > *, .sea-news, .sea-orders, .sea-ask, #strip")) {
+    for (const item of document.querySelectorAll(
+      ".sea-top > *, .sea-news, .sea-orders, .sea-ask, #strip, #mini",
+    )) {
       const { x, y, width, height } = item.getBoundingClientRect();
       if (!height) continue;
       if (item.id === "strip") this.low = y - 18;
@@ -79,6 +88,20 @@ export class Chart {
     // The convoy itself stays free of tags.
     this.convoy = this.hold();
     if (this.convoy) this.taken.push(this.convoy);
+    const { day, battle } = bridge;
+    for (const s of day.ships)
+      if (day.crew(s.id).water) {
+        const [x, y] = this.put(s.x, s.y);
+        this.tag(x, y, water(day, s.id), TAGS.ours, { kind: "ship", id: s.id }, true);
+      }
+    if (
+      battle.signal &&
+      day.passage[7] &&
+      (day.hud.tick <= day.passage[7] || bridge.mine.some((f) => f.stand === "queued" || f.stand === "air"))
+    ) {
+      const [x, y] = this.put(day.passage[8], day.passage[9]);
+      this.tag(x, y, battle.signal.mark, TAGS.ours, { kind: "fix" }, true);
+    }
     this.contacts();
     this.flights();
     this.ships(distance);
@@ -133,7 +156,7 @@ export class Chart {
       ctx.beginPath();
       ctx.arc(x, y, 9, 0, 7);
       ctx.stroke();
-      this.halo("To Malta", x, y + 20, SEA_LOOK.turn);
+      this.halo(this.bridge.battle.goal, x, y + 20, SEA_LOOK.turn);
     }
     if (far > 160) return;
     this.font(13, 400, `italic ${MAP}`.slice(7));
@@ -153,23 +176,25 @@ export class Chart {
     const [gx, gy] = day.now(g, 0.0072);
     const w = view.pixel;
     // Far enough ahead that a finger does not lie on the ships.
-    const lead = Math.max(1.9, (w * 46) / KM);
-    const [x, y] = this.put(gx + g.wx * lead, gy + g.wy * lead);
-    const [bx, by] = this.put(gx + g.wx * (lead + 1), gy + g.wy * (lead + 1));
-    this.knob(x, y, pencil?.kind === "course" ? SEA_LOOK.turn : SEA_LOOK.course);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.atan2(by - y, bx - x));
-    ctx.beginPath();
-    ctx.moveTo(-4, -6);
-    ctx.lineTo(6, 0);
-    ctx.lineTo(-4, 6);
-    ctx.lineTo(-1, 0);
-    ctx.closePath();
-    ctx.fillStyle = "#1b1a15";
-    ctx.fill();
-    ctx.restore();
-    this.spots.push({ hit: { kind: "course" }, x, y, r: GRIP });
+    if (bridge.battle.course) {
+      const lead = Math.max(1.9, (w * 46) / KM);
+      const [x, y] = this.put(gx + g.wx * lead, gy + g.wy * lead);
+      const [bx, by] = this.put(gx + g.wx * (lead + 1), gy + g.wy * (lead + 1));
+      this.knob(x, y, pencil?.kind === "course" ? SEA_LOOK.turn : SEA_LOOK.course);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(by - y, bx - x));
+      ctx.beginPath();
+      ctx.moveTo(-4, -6);
+      ctx.lineTo(6, 0);
+      ctx.lineTo(-4, 6);
+      ctx.lineTo(-1, 0);
+      ctx.closePath();
+      ctx.fillStyle = "#1b1a15";
+      ctx.fill();
+      ctx.restore();
+      this.spots.push({ hit: { kind: "course" }, x, y, r: GRIP });
+    }
 
     const held = pencil?.kind === "screen" ? pencil : null;
     const [sx, sy] = held ? held.way : [g.sx, g.sy];
@@ -285,7 +310,24 @@ export class Chart {
       [px, py] = [cx + dx * k, cy + dy * k];
     }
     this.font(12.5, 600);
-    const w = ctx.measureText(text).width + 16 + on * 9;
+    const { day, settings } = this.bridge;
+    const c = hit.kind === "contact" && hit.contact.level > 2 ? hit.contact : null;
+    const sign =
+      c?.sort === "raid"
+        ? trackSign(
+            { symbol: "plane", craft: raiders.planes[day.catalog.aircraft[c.row].name] },
+            settings.signs,
+            "hostile",
+          )
+        : c && (c.sort === "boat" || c.sort === "submarine")
+          ? trackSign(
+              { symbol: "ships", craft: raiders.ships[day.catalog.sent[c.row].name] },
+              settings.signs,
+              "hostile",
+            )
+          : null;
+    const extra = sign ? (sign.frame || sign.width === 100 ? 21 : 36) : 0;
+    const w = ctx.measureText(text).width + 16 + on * 9 + extra;
     const h = 22;
     const room = (at: number) => Math.min(Math.max(at, 8), innerWidth - w - 8);
     // Near by the tag keeps clear of the aircraft themselves.
@@ -303,13 +345,16 @@ export class Chart {
     const down = [0, 25, -25, 50, -50, 75].map((off) => box.y + off);
     if (convoy) down.push(convoy.y - h - 2, convoy.y + convoy.h + 2);
     for (let y = EDGE.top; y + h < low; y += 25) down.push(y);
+    let placed = false;
     for (const y of down) {
       const b = { ...box, y };
       if (y >= 4 && y + h < low && this.free(b)) {
+        placed = true;
         box = b;
         break;
       }
     }
+    if (!placed && this.bridge.battle.individual) return;
     this.taken.push(box);
     ctx.globalAlpha = strong ? 1 : 0.6;
     if (inside) {
@@ -326,6 +371,10 @@ export class Chart {
     } else {
       const a = Math.atan2(y - cy, x - cx);
       ctx.save();
+      if (hit.kind === "fix" || hit.kind === "ship") {
+        px = Math.max(box.x + 12, Math.min(box.x + w - 12, px));
+        py = box.y - 9;
+      }
       ctx.translate(px, py);
       ctx.rotate(a);
       ctx.beginPath();
@@ -333,7 +382,7 @@ export class Chart {
       ctx.lineTo(0, 7);
       ctx.lineTo(0, -7);
       ctx.closePath();
-      ctx.fillStyle = strong ? TAGS.bad : colour;
+      ctx.fillStyle = hit.kind === "fix" ? SEA_LOOK.turn : strong ? TAGS.bad : colour;
       ctx.fill();
       ctx.restore();
     }
@@ -348,7 +397,17 @@ export class Chart {
     ctx.fillStyle = TAGS.ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, box.x + 8, box.y + h / 2 + 0.5);
+    if (sign) {
+      ctx.save();
+      ctx.translate(box.x + 5 + extra / 2, box.y + h / 2);
+      const scale = (extra - 3) / sign.box.w;
+      ctx.scale(scale, scale);
+      ctx.translate(-128, -sign.box.y - sign.box.h / 2);
+      ctx.strokeStyle = TAGS.ink;
+      paintTrack(ctx, sign);
+      ctx.restore();
+    }
+    ctx.fillText(text, box.x + 8 + extra, box.y + h / 2 + 0.5);
     // One dot for each squadron that flies against them.
     for (let i = 0; i < on; i++) {
       ctx.beginPath();
@@ -424,6 +483,11 @@ export class Chart {
         ctx.strokeStyle = SEA_LOOK.turn;
         ctx.stroke();
       }
+      if (
+        !bridge.battle.carriers &&
+        (box.y < 2 || box.x < 2 || box.x + w > innerWidth - 2 || box.y + box.h > this.low)
+      )
+        continue;
       if ((this.free(box) && !over) || picked) {
         this.taken.push(box);
         ctx.beginPath();
@@ -435,7 +499,7 @@ export class Chart {
         ctx.textBaseline = "middle";
         ctx.fillText(text, box.x + w / 2, box.y + 9);
       }
-      this.spots.push({ hit: { kind: "flight", id: f.id }, x, y, r: 20, box });
+      if (bridge.battle.carriers) this.spots.push({ hit: { kind: "flight", id: f.id }, x, y, r: 20, box });
     }
     if (!chosen.size) return;
     for (const d of day.decks) {
@@ -448,6 +512,7 @@ export class Chart {
       this.spots.push({ hit: { kind: "deck" }, x, y, r: 18 });
     }
   }
+  private mini = new Map<number, { key: string; canvas: HTMLCanvasElement }>();
   private ships(far: number) {
     const { ctx, bridge } = this;
     const { day, view } = bridge;
@@ -455,33 +520,58 @@ export class Chart {
     ctx.textBaseline = "top";
     const pointed = this.pointer ? view.under(...this.pointer) : -1;
     const asked = bridge.clock < bridge.asked.until ? bridge.asked.ship : -1;
-    for (const s of day.ships) {
+    // Give the ship under the pointer first choice of space.
+    const priority = (s: Ship) =>
+      s.id === pointed ? 3 : s.id === asked ? 2 : s.fire > 0 || s.flood > 0 || s.fate === "behind" ? 1 : 0;
+    for (const s of day.ships.toSorted((a, b) => priority(b) - priority(a))) {
       if (s.fate === "sunk" || s.fate === "left") continue;
-      const hurt = s.fire > 0.1 || s.flood > 0.2 || s.fate === "behind";
-      const wanted = s.id === pointed || s.id === asked;
-      if (!hurt && !wanted && far > NAMES) continue;
+      const show = priority(s) > 0;
+      if (!show && far > NAMES) continue;
       const [sx, sz] = view.spot(s);
       const [x, y, on] = view.camera.screen(sx, 0, sz);
       if (!on || x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue;
       const name = day.catalog.ships[s.id].name;
-      this.font(hurt ? 12 : 11, hurt ? 650 : 480);
-      const w = ctx.measureText(name).width;
-      const b = { x: x - w / 2, y: y + 13, w, h: 13 };
-      // The bar of a ship that is hit stays, even where there is no room for her name.
-      const others = this.convoy ? this.taken.filter((o) => o !== this.convoy) : this.taken;
-      if (
-        !wanted &&
-        others.some((o) => b.x < o.x + o.w && o.x < b.x + w && b.y < o.y + o.h && o.y < b.y + 13)
-      )
-        continue;
+
+      this.font(11, 480);
+      const w = show ? 34 : ctx.measureText(name).width;
+      const b = { x: x - w / 2, y: y + 13, w, h: show ? 34 : 13 };
+      const blocked = () =>
+        b.x < 0 ||
+        b.y < 0 ||
+        b.x + w > innerWidth ||
+        b.y + b.h > innerHeight ||
+        this.taken.some(
+          (o) => o !== this.convoy && b.x < o.x + o.w && o.x < b.x + w && b.y < o.y + o.h && o.y < b.y + b.h,
+        );
+      if (blocked()) {
+        if (!show) continue;
+        b.y = y - 47;
+        if (blocked()) {
+          b.y = y - 17;
+          b.x = x + 18;
+          if (blocked()) b.x = x - 52;
+          if (blocked()) continue;
+        }
+      }
       this.taken.push(b);
-      this.halo(name, x, b.y, hurt ? "#ffb39a" : "#fff4dc", 2.5);
-      if (!hurt) continue;
-      // How much water is in her: when the bar is full she goes down.
-      ctx.fillStyle = "rgb(12 20 24 / 0.7)";
-      ctx.fillRect(x - 17, b.y + 15, 34, 4);
-      ctx.fillStyle = s.flood > 0.62 ? SEA_LOOK.danger : SEA_LOOK.turn;
-      ctx.fillRect(x - 16, b.y + 16, 32 * Math.min(s.flood, 1), 2);
+      if (!show) {
+        this.halo(name, x, b.y, "#fff4dc", 2.5);
+        continue;
+      }
+      const { face } = shipCounter(bridge, s);
+      const key = Object.values(face).join();
+      let cached = this.mini.get(s.id);
+      if (cached?.key !== key) {
+        const canvas = cached?.canvas ?? document.createElement("canvas");
+        canvas.width = canvas.height = 68;
+        const pen = canvas.getContext("2d")!;
+        pen.scale(68 / PIXELS, 68 / PIXELS);
+        draw(pen, face);
+        cached = { key, canvas };
+        this.mini.set(s.id, cached);
+      }
+      ctx.drawImage(cached.canvas, b.x, b.y, w, b.h);
+      if (bridge.battle.individual) this.spots.push({ hit: { kind: "ship", id: s.id }, x, y, r: 8, box: b });
     }
   }
   /** Where the smoke would lie. */

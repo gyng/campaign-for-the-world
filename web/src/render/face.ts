@@ -2,14 +2,14 @@
 import { COUNTER } from "../data/look.ts";
 import type { Signs } from "../ui/settings.ts";
 import { type Look, type Part, type Stroke, signOf } from "./signs.ts";
+import { paintTrack, trackSign, type Track, type Affiliation } from "./tracks.ts";
+import { damage } from "./damage.ts";
 import { wear } from "./wear.ts";
 
 export type Face = {
   nation: keyof typeof COUNTER;
   /** Whose signs it wears: NATO's, or those of its own army. */
   signs: Signs;
-  /** The arm that the sign stands for. */
-  symbol: "armour" | "motor" | "foot" | "recon" | "guns" | "ships" | "plane";
   /** How big it is, as marks on top of the box: XX is a division. */
   size: string;
   name: string;
@@ -26,21 +26,15 @@ export type Face = {
   /** Not seen now, only remembered. */
   old: boolean;
   picked: boolean;
-};
+  affiliation?: Affiliation;
+  water?: number;
+  limit?: number;
+  trend?: number;
+  fire?: number;
+  sunk?: boolean;
+  count?: number;
+} & (Track | { symbol: "armour" | "motor" | "foot" | "recon" | "guns" });
 export const PIXELS = 256;
-/** A warship from the side. No army had a sign for one. */
-const SHIP: Stroke[] = [
-  { d: "M4 66H96L84 88H18Z", solid: true },
-  { d: "M34 64V46H60V64Z", solid: true },
-  { d: "M44 46V28H52V46Z", solid: true },
-  { d: "M66 58H92M8 58H28" },
-];
-const PLANE: Stroke[] = [
-  {
-    d: "M46 12Q50 0 54 12L57 38L96 56V64L57 56L55 80L68 90V95L50 92L32 95V90L45 80L43 56L4 64V56L43 38Z",
-    solid: true,
-  },
-];
 const INK = "#1d1a14";
 const BOX = { x: 50, y: 64, w: 156, h: 96 };
 /** Where a period sign stands, which needs more height than a box. */
@@ -74,10 +68,10 @@ function grain() {
 export const wood = (nation: Face["nation"]) => COUNTER[nation].wood;
 
 export function draw(g: CanvasRenderingContext2D, f: Face) {
-  const sign =
-    f.symbol === "ships" ? { strokes: SHIP } : f.symbol === "plane" ? { strokes: PLANE } : signOf(f as Look);
-  const parts = "box" in sign ? sign.box : null;
-  const { x, y, w, h } = parts ? BOX : FLAG;
+  const track = f.symbol === "ships" || f.symbol === "plane" ? trackSign(f, f.signs, f.affiliation) : null;
+  const sign = track ? null : signOf(f as Look);
+  const parts = sign && "box" in sign ? sign.box : null;
+  const { x, y, w, h } = track?.box ?? (parts ? BOX : FLAG);
   const cx = PIXELS / 2;
   const paper = COUNTER[f.nation];
   const inside = PIXELS - RIM * 2;
@@ -117,8 +111,18 @@ export function draw(g: CanvasRenderingContext2D, f: Face) {
   if (f.led) g.setLineDash([18, 12]);
   if (parts || f.led) g.strokeRect(x, y, w, h);
   g.setLineDash([]);
-  if (parts) boxed(g, parts);
-  else if ("strokes" in sign) period(g, sign.strokes);
+  if (track && f.symbol === "ships" && f.water !== undefined) damage(g, track, f);
+  else if (track) {
+    if (f.symbol === "plane" && f.signs === "british") {
+      g.fillStyle = "#ffd45d";
+      paintTrack(g, track);
+      g.fillStyle = INK;
+      g.textAlign = "center";
+      g.font = "800 54px Geist, sans-serif";
+      g.fillText(f.name, cx, 108, 112);
+    } else paintTrack(g, track);
+  } else if (parts) boxed(g, parts);
+  else if (sign && "strokes" in sign) period(g, sign.strokes);
 
   wear(g, f.name, f.hurt);
   g.textAlign = "center";
@@ -128,12 +132,16 @@ export function draw(g: CanvasRenderingContext2D, f: Face) {
   // A flag tells the size by itself.
   if (parts) g.fillText(f.size, cx, 56);
   g.font = "800 50px Geist, sans-serif";
-  g.fillText(f.name, cx, 208, PIXELS - 64);
+  if (f.symbol !== "plane" || f.signs !== "british")
+    g.fillText(f.name, cx, f.strength < 0 && track ? 220 : 208, track ? 210 : PIXELS - 64);
   if (f.strength >= 0) {
     g.fillStyle = "#1d1a14";
     g.fillRect(BAR.x - 2, BAR.y - 2, BAR.w + 4, BAR.h + 4);
     g.fillStyle = f.strength > 0.6 ? "#7fc25a" : f.strength > 0.3 ? "#f0ae3c" : "#ee5a40";
     g.fillRect(BAR.x, BAR.y, BAR.w * f.strength, BAR.h);
+    g.fillStyle = INK;
+    const n = f.count ?? 0;
+    for (let i = 1; i < n; i++) g.fillRect(BAR.x + (BAR.w * i) / n - 3, BAR.y, 6, BAR.h);
   }
   if (f.mark) badge(g, PIXELS - 36, 38, f.alarm ? "#b3271a" : INK, f.mark);
   if (f.star) badge(g, 36, 38, "#b98a12", "★");

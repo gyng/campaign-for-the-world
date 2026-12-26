@@ -1,4 +1,6 @@
 // What a unit's counter says, and pictures of counters for the strip.
+import { fleets } from "../data/tracks.ts";
+import type { Track } from "../render/tracks.ts";
 import { echelon, shortName } from "../data/words.ts";
 import { type Face, PIXELS, draw } from "../render/face.ts";
 import type { Arm } from "../render/signs.ts";
@@ -20,21 +22,27 @@ const hurt = (strength: number, broken: boolean) =>
 export function shipFace(desk: Desk, s: Squadron): Face {
   const { session, look } = desk;
   const { squadrons, theatres, theatre } = session.catalog;
+  const row = squadrons[s.row];
+  const craft = fleets[session.catalog.scenarios[row.scenario].key]?.[row.key] ?? "destroyer";
   const known = session.watching || s.side === session.side;
   return {
-    ...squadronFace(theatres[theatre].nations[s.side] as Face["nation"], squadrons[s.row].short, s.hull),
+    ...squadronFace(theatres[theatre].nations[s.side] as Face["nation"], row.short, s.hull, {
+      symbol: "ships",
+      craft,
+    }),
+    affiliation: s.side === session.side ? "friendly" : "hostile",
     signs: desk.settings.signs,
     mark: s.fights ? "✦" : "",
     picked: look?.what === "ships" && look.id === s.id && known && !desk.menu,
   };
 }
 
-export function squadronFace(nation: Face["nation"], name: string, strength: number): Face {
+export function squadronFace(nation: Face["nation"], name: string, strength: number, track: Track): Face {
   return {
     nation,
     name,
     signs: "period",
-    symbol: "ships",
+    ...track,
     size: "",
     strength: Math.round(strength * 25) / 25,
     hurt: hurt(strength, false),

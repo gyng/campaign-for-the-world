@@ -107,11 +107,21 @@ function plated() {
   });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 own;")
-      .replace("#include <begin_vertex>", "vec3 transformed = position; own = position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${WEAR}`).replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 own; attribute float state; varying float wet;",
+      )
+      .replace("#include <begin_vertex>", "vec3 transformed = position; own = position; wet=state;");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>\n${WEAR}\nvarying float wet;`)
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+      roughnessFactor*=1.-.74*wet*step(.8,face.y);`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
         vec3 face = abs(normalize(cross(dFdx(own), dFdy(own))));
         vec3 paint = diffuseColor.rgb;
         float wood = smoothstep(1.35, 1.7, paint.r / max(paint.b, 0.001));
@@ -124,6 +134,7 @@ function plated() {
           paint *= mix(0.94 + 0.12 * plate, 0.94 + mix(0.0, 0.22 * plank - 0.05, fine), wood);
           paint *= 1.0 - 0.3 * wood * seam(row, 0.06) - 0.14 * (1.0 - wood) * max(seam(own.x * 7.0, 0.02), seam(own.z * 9.0, 0.02));
           paint *= 0.88 + 0.2 * soft2(own.xz * 6.0);
+          paint *= mix(vec3(1.),vec3(.53,.64,.78),wet);
         } else {
           float along = face.x > face.z ? own.z : own.x;
           float line = floor(own.y * 17.0);
@@ -144,7 +155,7 @@ function plated() {
           paint *= 0.86 + 0.22 * soft2(vec2(along * 3.0, own.y * 9.0));
         }
         diffuseColor.rgb = paint;`,
-    );
+      );
   };
   return m;
 }
@@ -166,14 +177,11 @@ export class Crowd {
     for (const name of [...names, ...Object.keys(own)]) {
       const painted = !!shapes[name].getAttribute("paint");
       // The buffers of one crowd are its own, so the shape is not shared with another.
-      const g = painted ? shapes[name].clone() : shapes[name];
-      const mesh = new THREE.InstancedMesh(
-        g,
-        painted ? paint : name in SHIPS || name in own ? hull : plain,
-        most,
-      );
+      const ship = !painted && (name in SHIPS || name in own);
+      const g = painted || ship ? shapes[name].clone() : shapes[name];
+      const mesh = new THREE.InstancedMesh(g, painted ? paint : ship ? hull : plain, most);
       let state: THREE.InstancedBufferAttribute | null = null;
-      if (painted) {
+      if (painted || ship) {
         state = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
         state.setUsage(THREE.DynamicDrawUsage);
         g.setAttribute("state", state);
@@ -206,7 +214,7 @@ export class Crowd {
     this.at.updateMatrix();
     this.put(name, this.at.matrix, colour);
   }
-  /** `state` is how far the barrel is back, in metres, or below zero how burnt it is. */
+  /** `state` is deck wetness for ships. For tanks it is how far the barrel is back, in metres, or below zero how burnt it is. */
   put(name: ModelName | (string & {}), matrix: THREE.Matrix4, colour: string | THREE.Color, state = 0) {
     const s = this.sets.get(name);
     if (!s || s.used >= this.most) return;

@@ -14,6 +14,28 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    version: "0.76.0",
+    date: "2026-12-27",
+    title: "Force Z, and a real sea",
+    summary: "Bring Prince of Wales and Repulse home, through waves, rain and cloud.",
+    kinds: {
+      New: [
+        "Force Z, 9 and 10 December 1941, under At sea in the list of wars. It is a prototype, about 25 minutes long.",
+        "Turn back or go on, look at Kuantan or sail past, break radio silence or not, and turn each of the two big ships on her own.",
+        "Survivors can be picked up. The result counts the ships and men who came home, beside what happened in 1941.",
+        "Rain squalls count in Force Z: scouts lose you there, bombers cannot aim, and your own fighters see less too.",
+        "At sea there is now the same To do list and the same small map as on land.",
+        "Counters at sea show fire, water, a list and who is winning, and have period signs or NATO signs as on land.",
+      ],
+      Art: [
+        "The sea has swell, whitecaps and spray. Ships move with the waves and leave wakes that break up.",
+        "Clouds have body and throw shadows. The sun and the moon glint on the water.",
+        "The weather changes by the hour, as it did on those days.",
+      ],
+      Fixed: ["Attacking aircraft at sea no longer lie on top of each other."],
+    },
+  },
+  {
     version: "0.75.1",
     date: "2026-12-27",
     title: "One look for land, sea and air",

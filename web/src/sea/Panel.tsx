@@ -23,21 +23,21 @@ import {
   Waves,
 } from "lucide-react";
 import { Tooltip } from "radix-ui";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
-import { PROTOTYPE, SAYS } from "../data/narrows.ts";
+import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { clock, number, arrival } from "../data/battles.ts";
+import { Check, Checklist, Progress } from "../ui/Checklist.tsx";
+import { aim, tasks, lines, escort, water, available, type Task } from "./tasks.ts";
 import { date } from "../data/words.ts";
+import { planes } from "../data/tracks.ts";
+import { SIGNS, writeSettings, type Signs } from "../ui/settings.ts";
+import { shipCounter } from "./faces.ts";
 import type { Face } from "../render/face.ts";
 import { picture, squadronFace } from "../ui/faces.ts";
 import { Icon, Tip } from "../ui/kit.tsx";
+import { Mini } from "./Mini.tsx";
 import type { Bridge } from "./bridge.ts";
 import type { Flight, Ship } from "./day.ts";
 import type { Ear } from "./ear.ts";
-
-const clock = (minutes: number) =>
-  `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
-const tons = (n: number) => Math.round(n).toLocaleString("en-GB");
-/** Seconds that a first word on a threat stays. */
-const HINT = 14;
 
 export function Panel({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
   useSyncExternalStore(bridge.watch, bridge.now);
@@ -65,9 +65,13 @@ export function Panel({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
           <Squadrons bridge={bridge} />
           <Ships bridge={bridge} />
         </nav>
-        {picking ? <Send bridge={bridge} /> : <Orders bridge={bridge} />}
-        {!aiming && <Decision bridge={bridge} />}
+        {picking && <Send bridge={bridge} />}
+        <div className="sea-side">
+          {!picking && <Orders bridge={bridge} />}
+          {!aiming && <Decision bridge={bridge} />}
+        </div>
       </div>
+      <Mini bridge={bridge} />
     </Provide>
   );
 }
@@ -95,17 +99,23 @@ function Button({
 }) {
   return (
     <Tip text={tip ?? name} keys={keys}>
-      <button className={className} aria-label={name} disabled={disabled} onClick={onClick}>
+      <button
+        className={className}
+        aria-keyshortcuts={keys}
+        aria-label={name}
+        disabled={disabled}
+        onClick={onClick}
+      >
         {children}
       </button>
     </Tip>
   );
 }
-const About = () => (
+const About = ({ bridge }: { bridge: Bridge }) => (
   <Tip
     text={
       <ul className="sea-about">
-        {SAYS.about.map((line) => (
+        {bridge.battle.says.about.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -118,6 +128,7 @@ const About = () => (
 );
 
 function Brief({ bridge }: { bridge: Bridge }) {
+  const { says: SAYS, shelf: PROTOTYPE } = bridge.battle;
   const [save] = useState(() => bridge.kept());
   return (
     <main className="sea-card sea-brief">
@@ -127,6 +138,23 @@ function Brief({ bridge }: { bridge: Bridge }) {
         {SAYS.when}, {date(0, 0, bridge.day.catalog.from)}
       </p>
       <p>{SAYS.brief}</p>
+      <label className="sea-signs">
+        Counter signs{" "}
+        <select
+          value={bridge.settings.signs}
+          onChange={(e) => {
+            bridge.settings.signs = e.target.value as Signs;
+            bridge.touch();
+            writeSettings(bridge.settings);
+          }}
+        >
+          {SIGNS.map((k) => (
+            <option key={k} value={k}>
+              {k === "nato" ? "NATO" : k[0].toUpperCase() + k.slice(1)}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="row">
         {save && (
           <button className="main" onClick={() => bridge.resume()}>
@@ -137,7 +165,7 @@ function Brief({ bridge }: { bridge: Bridge }) {
           <Anchor size={16} /> {save ? SAYS.again : SAYS.begin}
         </button>
         <a href="./">{SAYS.back}</a>
-        <About />
+        <About bridge={bridge} />
       </div>
     </main>
   );
@@ -146,46 +174,14 @@ function Brief({ bridge }: { bridge: Bridge }) {
 function Top({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
   const { day } = bridge;
   const { hud, catalog } = day;
-  const all = catalog.ships.reduce((sum, s) => sum + s.cargo, 0);
-  const safe = hud.sails + hud.through;
-  const lost = all - safe - hud.behind;
-  const g = day.lead;
-  let left = 0;
-  let [x, y] = [g.x, g.y];
-  for (const [px, py] of g.course) {
-    left += Math.hypot(px - x, py - y);
-    [x, y] = [px, py];
-  }
-  const share = (n: number) => ({ flexGrow: Math.max(n, 0) });
+  const SAYS = bridge.battle.says;
   return (
     <header className="sea-top">
       <h2 id="when">
         <span className="day">{date(hud.minutes / 1440, 0, catalog.from, 1)}</span>
         <time>{clock(hud.minutes)}</time>
       </h2>
-      <div id="left">
-        <span>
-          <b>{tons(safe)} t</b> {SAYS.safe}
-        </span>
-        <span className="bar">
-          <i className="safe" style={share(safe)} />
-          <i className="behind" style={share(hud.behind)} />
-          <i className="lost" style={share(lost)} />
-        </span>
-        {hud.behind > 0 && (
-          <span className="behind">
-            {tons(hud.behind)} t {SAYS.behind}
-          </span>
-        )}
-        {lost > 0 && (
-          <span className="lost">
-            {tons(lost)} t {SAYS.lost}
-          </span>
-        )}
-        <b>
-          {Math.round(left)} km {SAYS.togo}
-        </b>
-      </div>
+      <SeaTodo bridge={bridge} />
       <nav id="tools" aria-label="Game controls">
         <Icon
           name={day.paused ? SAYS.play : SAYS.pause}
@@ -219,7 +215,7 @@ function Top({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
         >
           {ear.volume ? <Volume2 /> : <VolumeX />}
         </Icon>
-        <About />
+        <About bridge={bridge} />
         <Icon name={SAYS.menu} onClick={() => (bridge.store(), (location.search = ""))}>
           <LogOut />
         </Icon>
@@ -229,8 +225,6 @@ function Top({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
 }
 
 function News({ bridge }: { bridge: Bridge }) {
-  const { hint } = bridge;
-  const shown = hint && bridge.clock - hint.at < HINT ? hint : null;
   return (
     <div className="sea-news" role="status">
       {bridge.fresher.map((n) => (
@@ -238,32 +232,127 @@ function News({ bridge }: { bridge: Bridge }) {
           {n.text}
         </p>
       ))}
-      {shown && <p className="hint">{shown.text}</p>}
     </div>
   );
 }
 
-/** What to do with a ship that cannot keep up. One at a time. */
-function Decision({ bridge }: { bridge: Bridge }) {
-  const { day } = bridge;
-  const cargo = (s: Ship) => day.cargo(s.id);
-  const ship = day.ships.filter((s) => s.side === 0 && s.asks > 0).toSorted((a, b) => cargo(b) - cargo(a))[0];
-  if (!ship) return null;
-  const { name } = day.catalog.ships[ship.id];
-  const state = ship.flood > 0.54 ? 2 : ship.flood > 0.3 ? 1 : 0;
+function SeaTodo({ bridge }: { bridge: Bridge }) {
+  const { day, battle } = bridge;
+  const [folded, fold] = useState(() => matchMedia("(max-width:760px),(max-height:480px)").matches);
+  const last = useRef<Task[]>([]);
+  const list = lines(tasks(day, bridge.answered), last.current, bridge.clock);
+  last.current = list;
+  const goal = aim(day);
+  const problems = day.ships
+    .filter(
+      (s) =>
+        s.side === 0 &&
+        (s.fire || s.flood || s.fate === "behind") &&
+        (s.fate === "sails" || s.fate === "behind"),
+    )
+    .sort((a, b) => b.flood - a.flood)
+    .slice(0, 5)
+    .map((s) => ({
+      id: String(s.id),
+      title: day.catalog.ships[s.id].name,
+      grave: s.flood * 150,
+      how: shipCounter(bridge, s).lines.slice(1).join(" · "),
+      go: () => bridge.goToShip(s),
+    }));
+  const rows = (n: number) => (
+    <>
+      <Check done={false}>
+        <button onClick={() => bridge.chase()}>
+          <b>{battle.aim}</b>
+          <span className="passage">
+            {goal.label} · {goal.km}
+          </span>
+          <Progress
+            {...goal}
+            label={
+              number(goal.behind) +
+              " behind, " +
+              number(goal.lost) +
+              (battle.cargo ? " lost" : " unaccounted for")
+            }
+          />
+        </button>
+      </Check>
+      {list.slice(0, n).map((t) => (
+        <Check key={t.id} done={t.done !== undefined} urgent={t.urgent}>
+          <button disabled={t.done !== undefined} onClick={() => bridge.act(t)}>
+            <b>{t.title}</b>
+          </button>
+        </Check>
+      ))}
+      {!list.length && <li className="ask dim">All quiet</li>}
+    </>
+  );
   return (
-    <section className="sea-card sea-ask" aria-label={SAYS.asks(name)}>
-      <b>{SAYS.asks(name)}</b>
-      <p className={state > 1 ? "bad" : ""}>
-        {SAYS.state[state]}, {Math.round(ship.knots)} kn, {tons(cargo(ship))} t
-      </p>
+    <div id="left">
+      <Checklist
+        folded={folded}
+        fold={() => fold(!folded)}
+        problems={problems}
+        issuesTitle="Not going well"
+        compact={rows(1)}
+      >
+        {rows(3)}
+      </Checklist>
+    </div>
+  );
+}
+function Decision({ bridge }: { bridge: Bridge }) {
+  const {
+    day,
+    choice,
+    casualty: s,
+    battle: { says },
+  } = bridge;
+  if (!choice && !s) return null;
+  const rescue = s && !s.asks;
+  const name = s && day.catalog.ships[s.id].name;
+  const title = choice?.title ?? (rescue ? name : says.asks(name!));
+  const labels = choice
+    ? choice.first
+      ? [choice.yes, choice.no]
+      : [choice.no, choice.yes]
+    : rescue
+      ? ["Pick up survivors"]
+      : [says.tow, says.coast];
+  const card = s && shipCounter(bridge, s);
+  return (
+    <section className={rescue ? "sea-card sea-ask pickup" : "sea-card sea-ask"} aria-label={title}>
+      {!choice && s && card && (
+        <>
+          <img width="80" height="80" src={picture(card.face)} alt={card.lines.join(", ")} />
+          <b>{title}</b>
+          <p className={s.flood > (card.face.limit ?? bridge.harm.lost) ? "bad" : ""}>
+            {rescue
+              ? water(day, s.id)
+              : Math.round(s.flood * 100) +
+                "% flooded, " +
+                Math.round(s.knots) +
+                " kn" +
+                (bridge.battle.cargo ? ", " + number(day.cargo(s.id)) + " t" : "")}
+          </p>
+        </>
+      )}
+      {choice && <b>{title}</b>}
       <div className="row">
-        <Button name={SAYS.tow} tip={SAYS.towTip} onClick={() => bridge.decide("tow", ship.id)}>
-          {SAYS.tow}
-        </Button>
-        <Button name={SAYS.coast} tip={SAYS.coastTip} onClick={() => bridge.decide("coast", ship.id)}>
-          {SAYS.coast}
-        </Button>
+        {labels.map((label, i) => (
+          <Button
+            key={label}
+            name={label}
+            keys={i ? "D" : "A"}
+            disabled={!choice && !!s && !i && !available(day, s)}
+            tip={choice || rescue ? label : i ? says.coastTip : says.towTip}
+            onClick={() => bridge.answer(!i)}
+          >
+            <kbd>{i ? "D" : "A"}</kbd>
+            {label}
+          </Button>
+        ))}
       </div>
     </section>
   );
@@ -285,33 +374,39 @@ const shots = (f: Flight) => Math.min(Math.floor(f.rounds / 0.18 + 0.01), SHOTS)
 function Squadrons({ bridge }: { bridge: Bridge }) {
   const { day, chosen } = bridge;
   const here = bridge.mine;
+  const shore = !bridge.battle.carriers;
+  if (shore && !day.passage[7]) return null;
   if (!here.some((f) => f.stand !== "gone")) return null;
   return (
-    <div className="sea-wings" aria-label="Squadrons">
+    <div className={shore ? "sea-wings shore" : "sea-wings"} aria-label="Squadrons">
       {here.map((f, i) => {
         const s = day.catalog.squadrons[f.id];
-        const face = squadronFace(day.catalog.flags[f.side] as Face["nation"], s.name, f.count / s.count);
+        const nation = day.catalog.flags[f.side] as Face["nation"];
+        const face = squadronFace(nation, s.name, f.count / s.count, {
+          symbol: "plane",
+          craft: planes[nation][day.catalog.aircraft[f.craft].name],
+        });
+        face.signs = bridge.settings.signs;
+        face.count = s.count;
+        face.mark = String(f.count);
         const air = f.stand === "air";
+        const state =
+          shore && f.stand === "ready" ? (day.hud.tick < day.passage[7] ? arrival(day) : "Home") : doing(f);
         const level = air ? f.fuel : f.stand === "fuelling" ? 1 - f.wait / 840 : 1;
         return (
           <button
             key={f.id}
             className={chosen.has(f.id) ? "on" : ""}
-            aria-keyshortcuts={String(i + 1)}
+            aria-keyshortcuts={shore ? undefined : String(i + 1)}
             aria-pressed={chosen.has(f.id)}
             disabled={f.stand === "gone"}
-            aria-label={`${s.name} Squadron, ${f.count} ${day.catalog.aircraft[f.craft].name}, ${doing(f)}`}
-            title={`${day.catalog.aircraft[f.craft].name} (${i + 1})`}
-            onClick={() => bridge.pick(f.id)}
+            aria-label={`${s.name} Squadron, ${f.count} ${day.catalog.aircraft[f.craft].name}, ${state}`}
+            title={day.catalog.aircraft[f.craft].name + (shore ? "" : " (" + (i + 1) + ")")}
+            onClick={() => (shore ? bridge.fix() : bridge.pick(f.id))}
           >
-            <img
-              src={picture({ ...face, symbol: "plane", mark: String(f.count) })}
-              alt=""
-              draggable={false}
-            />
+            <img src={picture(face)} alt="" draggable={false} />
             <small>
-              <kbd>{i + 1}</kbd>
-              {doing(f)}
+              {!shore && <kbd>{i + 1}</kbd>} {state}
             </small>
             <span className="stores">
               {air && (
@@ -346,26 +441,19 @@ function Ships({ bridge }: { bridge: Bridge }) {
   );
   const ring = escorts.filter((s) => s.fate === "sails" && s.beside < 0 && s.hunts < 0);
   const counter = (s: Ship, screen = false) => {
-    const { name } = catalog.ships[s.id];
     const picked =
       clock < asked.until && (screen ? ring.some((d) => d.id === asked.ship) : asked.ship === s.id);
-    const label = screen
-      ? `Destroyer screen, ${ring.length}`
-      : `${name}, ${SAYS.fate[s.fate]}, ${Math.round(s.flood * 100)}% flooded`;
-    const face = squadronFace(
-      catalog.flags[s.side] as Face["nation"],
-      screen ? "DD" : name.slice(0, 5),
-      screen ? ring.length / escorts.length : s.fate === "sunk" ? 0 : 1 - s.flood,
+    const { face, lines } = shipCounter(
+      bridge,
+      s,
+      screen ? { ready: ring.length, all: escorts.length } : undefined,
     );
-    if (screen) face.mark = String(ring.length);
-    else if (s.fire > 0.1) {
-      face.mark = "!";
-      face.alarm = true;
-    }
+    const label = lines.join(", ");
     return (
-      <Tip key={s.id} text={label}>
+      <Tip key={s.id} text={<span style={{ whiteSpace: "pre-line" }}>{lines.join("\n")}</span>}>
         <button
-          className={`${screen ? "screen" : s.fate} ${picked ? "on" : ""}`}
+          aria-keyshortcuts={bridge.battle.individual ? String(s.id + 1) : undefined}
+          className={`${bridge.battle.individual && !escort(day, s) ? "capital" : ""} ${screen ? "screen" : s.fate} ${picked ? "on" : ""}`}
           aria-label={label}
           onClick={() => bridge.goToShip(s)}
         >
@@ -376,14 +464,21 @@ function Ships({ bridge }: { bridge: Bridge }) {
   };
   return (
     <div className="sea-ships" aria-label="Ships">
-      {ring.length > 0 && counter(ring[0], true)}
-      {ships.filter((s) => day.cargo(s.id) > 0).map((s) => counter(s))}
+      {bridge.battle.individual ? (
+        ships.filter((s) => !s.side).map((s) => counter(s))
+      ) : (
+        <>
+          {ring.length > 0 && counter(ring[0], true)}
+          {ships.filter((s) => day.cargo(s.id) > 0).map((s) => counter(s))}
+        </>
+      )}
     </div>
   );
 }
 
 /** Squadrons are in hand: how they attack, and the orders that need no target. */
 function Send({ bridge }: { bridge: Bridge }) {
+  const SAYS = bridge.battle.says;
   const all = bridge.mine.filter((f) => bridge.chosen.has(f.id));
   const [up, below] = [all.some((f) => f.stand === "air"), all.some((f) => f.stand === "ready")];
   return (
@@ -429,8 +524,9 @@ function Send({ bridge }: { bridge: Bridge }) {
 }
 /** For the evening, when there are no fighters any more. */
 function Evening({ bridge }: { bridge: Bridge }) {
+  const SAYS = bridge.battle.says;
   const { hud } = bridge.day;
-  const dark = hud.gloom > 0;
+  const dark = bridge.battle.night && hud.gloom > 0;
   if (!bridge.prey && !dark) return null;
   return (
     <div className="sea-dusk">
@@ -466,9 +562,12 @@ function Evening({ bridge }: { bridge: Bridge }) {
   );
 }
 function Orders({ bridge }: { bridge: Bridge }) {
+  const SAYS = bridge.battle.says;
   const g = bridge.day.lead;
   // Once the ships turn along the tracks there is no more to do about them.
-  const comb = g.comb && !(g.turn && g.tx * g.comb[0] + g.ty * g.comb[1] > 0.94);
+  const comb = bridge.battle.individual
+    ? bridge.helm
+    : g.comb && !(g.turn && g.tx * g.comb[0] + g.ty * g.comb[1] > 0.94);
   return (
     <div className="sea-orders">
       {bridge.smoking && (
@@ -476,13 +575,33 @@ function Orders({ bridge }: { bridge: Bridge }) {
           <Crosshair size={14} /> {SAYS.side}
         </p>
       )}
+      {bridge.signal && (
+        <Button name={bridge.signal.label} tip={bridge.signal.tip} keys="B" onClick={() => bridge.call()}>
+          <kbd>B</kbd>
+          {bridge.signal.label}
+        </Button>
+      )}
       <Evening bridge={bridge} />
       <Button className="icon" name={SAYS.left} keys="Q" onClick={() => bridge.turn(-45)}>
         <CornerUpLeft size={18} />
       </Button>
       {comb ? (
-        <Button name={SAYS.comb} keys="T" className="comb" onClick={() => bridge.comb()}>
-          <Waves size={18} /> <span>{SAYS.comb}</span>
+        <Button
+          name={SAYS.comb}
+          tip={bridge.helm ? bridge.day.catalog.ships[bridge.helm.id].name + " · " + SAYS.comb : undefined}
+          keys="T"
+          className="comb"
+          onClick={() => (bridge.battle.individual ? bridge.steer() : bridge.comb())}
+        >
+          <Waves size={18} />{" "}
+          {bridge.battle.individual ? (
+            <>
+              <kbd>T</kbd>
+              {SAYS.comb}
+            </>
+          ) : (
+            <span>{SAYS.comb}</span>
+          )}
         </Button>
       ) : (
         !!g.turn && (
@@ -497,6 +616,7 @@ function Orders({ bridge }: { bridge: Bridge }) {
       <Button
         className="icon"
         name={SAYS.round}
+        keys="S"
         disabled={g.tight < 0.05}
         onClick={() => bridge.screen([g.fx, g.fy], 0)}
       >
@@ -509,18 +629,26 @@ function Orders({ bridge }: { bridge: Bridge }) {
 function Ending({ bridge }: { bridge: Bridge }) {
   const { day } = bridge;
   const { hud, catalog } = day;
-  const cargo = day.ships.filter((s) => catalog.ships[s.id].cargo > 0);
+  const { says: SAYS, source } = bridge.battle;
+  const cargo = day.ships.filter((s) => (bridge.battle.cargo ? catalog.ships[s.id].cargo > 0 : !s.side));
   const through = cargo.filter((s) => s.fate === "through").length;
   return (
     <main className="sea-card sea-end">
       <h1>{SAYS.over(through)}</h1>
       <p className="big">
-        <b>{tons(hud.through)}</b> {SAYS.landed}
+        <b>{number(bridge.battle.cargo ? hud.through : day.passage[2])}</b> {SAYS.landed}
         <b>
           {through} / {cargo.length}
         </b>{" "}
         {SAYS.count}
       </p>
+      {"results" in SAYS && (
+        <ul className="totals">
+          {SAYS.results(day).map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      )}
       <ul>
         {cargo.map((s) => (
           <li key={s.id} className={s.fate}>
@@ -531,11 +659,17 @@ function Ending({ bridge }: { bridge: Bridge }) {
       </ul>
       <p className="record">
         {SAYS.record}{" "}
-        <Tip text={SAYS.sources}>
-          <button className="sea-info" aria-label="Sources">
-            <Info size={14} />
-          </button>
-        </Tip>
+        {source ? (
+          <a href={source} target="_blank" rel="noreferrer">
+            Sources
+          </a>
+        ) : (
+          <Tip text={SAYS.sources}>
+            <button className="sea-info" aria-label="Sources">
+              <Info size={14} />
+            </button>
+          </Tip>
+        )}
       </p>
       <div className="row">
         <button className="main" onClick={() => bridge.begin()}>

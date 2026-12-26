@@ -2,12 +2,14 @@
 import type { Contact, Day, SeaEvent } from "../sea/day.ts";
 
 export const PROTOTYPE = {
+  key: "pedestal",
   name: "The Narrows",
   line: "Bring fourteen merchant ships to Malta. Ships and aircraft move freely.",
   tag: "Prototype",
   year: "1942, 12 min",
   shelf: "At sea",
 };
+
 export const SEA_LOOK = {
   foam: "#eef4ef",
   course: "#fff4dc",
@@ -74,7 +76,6 @@ export const SAYS = {
   coastTip:
     "She goes on alone, close under Tunisia, where few look for her. A badly damaged ship will not get far.",
   /** How bad it is, by how much water she has taken in. */
-  state: ["Lightly damaged", "Damaged", "Badly damaged, may sink"],
   hunt: "Hunt submarine",
   huntTip: "The nearest destroyer leaves the screen and looks for it.",
   star: "Star shell",
@@ -88,14 +89,7 @@ export const SAYS = {
   lost: "lost",
   aim: "Pick raid, place or carrier",
   togo: "to go",
-  hint: {
-    raid: "A raid. Pick squadrons, then the raid.",
-    low: "They come in low. Drag the shield towards them.",
-    torpedoes: "Torpedoes. Turn along their tracks.",
-    submarine: "A submarine. Send a destroyer after it, or draw a course round it.",
-    boats: "Torpedo boats. Fire star shell at them, or lay smoke.",
-    parted: "Force Z has turned back. There are no fighters from now on.",
-  },
+
   over: (ships: number) =>
     ships > 9
       ? "Malta can hold out"

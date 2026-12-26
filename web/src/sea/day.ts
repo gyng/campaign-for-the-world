@@ -2,7 +2,7 @@
 // them, so everything here is where it would be at this very moment.
 type Exports = {
   memory: WebAssembly.Memory;
-  sea_start(seed: number, side: number): void;
+  sea_battle(seed: number, side: number, battle: number): void;
   sea_step(ticks: number): void;
   sea_order(op: number, who: number, a: number, b: number, c: number): number;
   sea_digest(): number;
@@ -25,10 +25,18 @@ export type SeaCatalog = {
   ring: number;
   start: number;
   classes: { key: string; model: string; length: number; beam: number; screen: boolean }[];
-  ships: { key: string; name: string; class: number; group: number; cargo: number; fuel: boolean }[];
+  ships: {
+    key: string;
+    name: string;
+    class: number;
+    group: number;
+    crew: number;
+    cargo: number;
+    fuel: boolean;
+  }[];
   groups: { name: string; side: number; leaves: number; withdraws: boolean }[];
   decks: { ship: number; side: number }[];
-  aircraft: { name: string; model: string; arm: "guns" | "bomb" | "torpedo" }[];
+  aircraft: { name: string; model: string; speed: number; arm: "guns" | "bomb" | "torpedo" }[];
   squadrons: { name: string; aircraft: number; deck: number; count: number }[];
   sent: { name: string; sort: "raid" | "submarine" | "boats" }[];
   coasts: { name: string; shoal: boolean; points: Point[] }[];
@@ -45,6 +53,8 @@ const VIEWS = [
   "course",
   "decks",
   "events",
+  "passage",
+  "squalls",
 ] as const;
 type View = (typeof VIEWS)[number];
 
@@ -57,6 +67,7 @@ export type Ship = {
   wx: number;
   wy: number;
   knots: number;
+  rain: boolean;
   fire: number;
   flood: number;
   fate: (typeof FATES)[number];
@@ -215,6 +226,15 @@ export const WHAT = [
   "hunts",
   "star",
   "smoke",
+  "scouts",
+  "landing",
+  "checked",
+  "signal",
+  "shadow",
+  "rescue",
+  "recovered",
+  "rain",
+  "lostSight",
 ] as const;
 export type SeaEvent = {
   tick: number;
@@ -234,6 +254,7 @@ type Hud = {
   sails: number;
   through: number;
   behind: number;
+  cloud: number;
   sees: number;
   staff: number;
   score: number;
@@ -261,9 +282,21 @@ export const ORDER = {
   hunt: 14,
   star: 15,
   smoke: 16,
+  retire: 17,
+  direct: 18,
+  signal: 19,
+  helm: 20,
+  rescue: 21,
 } as const;
 type Line = [tick: number, op: number, who: number, a: number, b: number, c: number];
-export type SeaSave = { seed: number; tick: number; digest: number; orders: Line[] };
+export type SeaSave = {
+  answered?: string[];
+  battle?: number;
+  seed: number;
+  tick: number;
+  digest: number;
+  orders: Line[];
+};
 
 /** Seconds of the war in a frame at most, so that a slow machine falls behind rather than stops. */
 const MOST = 60;
@@ -278,6 +311,7 @@ export class Day {
   catalog!: SeaCatalog;
   hud!: Hud;
   ships: Ship[] = [];
+  squalls: { x: number; y: number; radius: number; strength: number; wx: number; wy: number }[] = [];
   flights: Flight[] = [];
   contacts: Contact[] = [];
   raiders: Raider[] = [];
@@ -296,23 +330,30 @@ export class Day {
   private x: Exports;
   private want = 60;
 
-  private constructor(x: Exports) {
+  passage: number[] = [];
+  crew(id: number) {
+    const [water = 0, until = 0, aboard = 0, helm = 0] = this.passage.slice(12 + 4 * id, 16 + 4 * id);
+    return { water, until, aboard, helm };
+  }
+  readonly battle: number;
+  private constructor(x: Exports, battle: number) {
+    this.battle = battle;
     this.x = x;
   }
-  static async load() {
+  static async load(battle = 0) {
     const file = await fetch(`./africa.wasm?${Date.now()}`);
     if (!file.ok) throw new Error(`The sim did not load (${file.status}).`);
-    return Day.from(await file.arrayBuffer());
+    return Day.from(await file.arrayBuffer(), battle);
   }
-  static async from(bytes: BufferSource) {
+  static async from(bytes: BufferSource, battle = 0) {
     const { instance } = await WebAssembly.instantiate(bytes);
-    return new Day(instance.exports as unknown as Exports);
+    return new Day(instance.exports as unknown as Exports, battle);
   }
 
   begin(seed: number) {
     const { x } = this;
     this.seed = seed >>> 0;
-    x.sea_start(this.seed, 0);
+    x.sea_battle(this.seed, 0, this.battle);
     const text = new Uint8Array(x.memory.buffer, x.sea_text(), x.sea_text_len());
     this.catalog = JSON.parse(new TextDecoder().decode(text)) as SeaCatalog;
     this.orders = [];
@@ -321,7 +362,8 @@ export class Day {
     this.look();
   }
   /** Plays a save again from its orders. False if it comes out another way, as after a change to the rules. */
-  resume({ seed, tick, digest, orders }: SeaSave) {
+  resume({ battle = 0, seed, tick, digest, orders }: SeaSave) {
+    if (battle !== this.battle) return false;
     this.begin(seed);
     let now = 0;
     for (const [at, op, who, a, b, c] of orders) {
@@ -336,6 +378,7 @@ export class Day {
   }
   get save(): SeaSave {
     return {
+      ...(this.battle ? { battle: this.battle } : {}),
       seed: this.seed,
       tick: this.hud.tick,
       digest: this.digest(),
@@ -392,9 +435,10 @@ export class Day {
   }
   private look(quiet = false) {
     this.x.sea_refresh();
+    this.passage = Array.from(this.view("passage"));
     const [tick, minutes, over, want, gloom, sails, through, behind, sees, staff, score, ...rest] =
       this.view("hud");
-    const [shells, left, sx, sy, pots, ...smoke] = rest;
+    const [shells, left, sx, sy, pots, cloud, ...smoke] = rest;
     const walls: Hud["walls"] = [];
     for (let i = 0; i < smoke.length; i += 5) {
       const [ax, ay, bx, by, long] = smoke.slice(i, i + 5);
@@ -409,6 +453,7 @@ export class Day {
       through,
       behind,
       sees,
+      cloud,
       staff,
       score,
       shells,
@@ -417,7 +462,15 @@ export class Day {
       walls,
     };
     this.want = want;
-    this.ships = this.rows("ships", 16, (v, i) => ({
+    this.squalls = this.rows("squalls", 6, (v, i) => ({
+      x: v[i],
+      y: v[i + 1],
+      radius: v[i + 2],
+      strength: v[i + 3],
+      wx: v[i + 4],
+      wy: v[i + 5],
+    }));
+    this.ships = this.rows("ships", 17, (v, i) => ({
       id: v[i],
       side: v[i + 1],
       x: v[i + 2],
@@ -434,6 +487,7 @@ export class Day {
       asks: v[i + 13],
       coast: v[i + 14] > 0,
       hunts: v[i + 15],
+      rain: v[i + 16] > 0,
     }));
     this.flights = this.rows("flights", 27, (v, i) => ({
       id: v[i],

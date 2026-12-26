@@ -17,7 +17,7 @@ Command either side on a table with NATO counters and miniature armies. Fuel, wa
 - **From the board game:** five campaigns in North Africa, from Operation Compass to El Alamein.
 - The whole desert war in one go: all 111 weeks, in about five and a half hours. It saves itself.
 - **Our own, not from the board game:** the fall of Singapore, Luzon and Bataan, the Falklands in 1982, the Gulf War in 1991, Normandy in 1944, Market Garden, Monte Cassino, the battle of Wuhan, the road to Moscow, Imphal and Kohima, and the Emu War of 1932. They use the same rules, with maps and units that we researched.
-- **At sea, a prototype:** The Narrows, the convoy to Malta in August 1942, on an open sea without hexes. Ships and aircraft move freely.
+- **At sea, two prototypes:** The Narrows, the convoy to Malta in August 1942, and Force Z, the last voyage of Prince of Wales and Repulse. The sea is open, without hexes. Ships, aircraft and rain squalls move freely.
 - Two that never happened: Operation Olympic, the landing on Kyushu that was planned for November 1945, and a war in the Fulda Gap in July 1985.
 - Three skirmishes and a four-minute tutorial.
 - Your staff run the dumps, ships and aircraft until you want to. Units can be handed to their commanders too.

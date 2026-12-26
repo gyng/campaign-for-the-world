@@ -8,10 +8,15 @@ import { Daylight } from "../render/daylight.ts";
 import { wrap } from "../render/dogfight.ts";
 import { Fx } from "../render/fx.ts";
 import { SEA_PLANES, SEA_SHIPS } from "../render/models/pedestal.ts";
-import { graphicsAt, levelOf, meet } from "../render/quality.ts";
+import { calm } from "../render/spring.ts";
+import { readSettings } from "../ui/settings.ts";
+import { graphicsOf, meet } from "../render/quality.ts";
 import { type Spot, Strokes } from "../render/strokes.ts";
 import { type Point as Dot, Trails } from "../render/trails.ts";
+import { Apart } from "./apart.ts";
 import type { Day, Flight, Group, SeaEvent, Ship } from "./day.ts";
+import { conditions, Sky, type Forecast } from "./sky.ts";
+import { MODELS } from "../render/models.ts";
 import { KM, Water } from "./water.ts";
 
 /** Lengths of the ship models in their own units. */
@@ -26,17 +31,32 @@ const LONG: Record<string, number> = {
 /** Aircraft are drawn this many pixels wide from wing to wing: from near by, and from far off, where ships matter more. */
 const WINGS = [32, 15];
 const SPAN = 12;
+const breadth = Object.fromEntries(
+  Object.entries({ ...SEA_PLANES, stuka: MODELS.stuka, bf109: MODELS.bf109, cr42: MODELS.cr42 }).map(
+    ([name, g]) => {
+      g.computeBoundingBox();
+      return [name, g.boundingBox!.getSize(new THREE.Vector3()).z / SPAN];
+    },
+  ),
+);
 /** Units of height in a km. Less than along the sea, or high flyers would hang far off their place. */
 export const LIFT = 0.75;
-/** Noon by the clock of the ships, in minutes: two hours ahead of Greenwich, at ten degrees east, in August. */
-const NOON = 13 * 60 + 25;
 /** Points of a wake, and units between two of them. */
 const [WAKE, STEP] = [44, 0.16];
 /** Seconds of the war that a squadron's way is kept, for the aircraft that follow its leader. */
 const KEPT = 90;
 const { clamp, lerp } = THREE.MathUtils;
 
-type Trace = { x: number; z: number; turn: number; lean: number; list: number; past: Dot[]; down: number };
+type Trace = {
+  x: number;
+  z: number;
+  turn: number;
+  lean: number;
+  list: number;
+  past: Dot[];
+  wet?: number;
+  down: number;
+};
 type Bird = {
   x: number;
   y: number;
@@ -79,13 +99,21 @@ export class SeaView {
   private water: Water;
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight("#bcd3dc", "#2d4a52", 1.2);
-  private light = new Daylight(37.5);
+  private light: Daylight;
+  private sky?: Sky;
+  private settings = readSettings();
+  private fineWakes: boolean;
+  private frames = 0;
+  private slow = 0;
+  private late = 0;
+  private forecast: Forecast;
   private day: Day;
   private ships = new Map<number, Trace>();
   private birds = new Map<string, Bird>();
   private tracks = new Map<number, Track>();
   /** Walls of smoke by where they begin, and when they were first seen. */
   private walls = new Map<string, number>();
+  private apart = new Apart();
   private flare = new THREE.PointLight(SEA_LOOK.star, 0, 60, 0.6);
   private fallers: Faller[] = [];
   private at = new THREE.Object3D();
@@ -99,25 +127,39 @@ export class SeaView {
   /** Lines for whoever holds a pencil: the hands draw here before the frame is drawn. */
   draw: () => void = () => {};
 
-  constructor(canvas: HTMLCanvasElement, day: Day) {
+  constructor(canvas: HTMLCanvasElement, day: Day, forecast: Forecast) {
+    this.forecast = forecast;
+    this.light = new Daylight(forecast.latitude);
     this.day = day;
     const { size } = day.catalog;
     this.camera = new Camera(size[0] * KM, size[1] * KM, 11, 330);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     meet(this.renderer.getContext());
-    const { scale, shadows, smoke } = graphicsAt(levelOf("auto") as "low" | "medium" | "high");
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * scale);
+    const settings = { ...this.settings };
+    if (settings.quality === "auto" && matchMedia("(pointer: coarse), (max-width: 600px)").matches)
+      settings.quality = "low";
+    const { scale, shadows, smoke, trees } = graphicsOf(settings);
+    const medium = settings.quality !== "own" && trees === "fewer";
+    this.fineWakes = settings.quality === "own" || trees === "all";
+    const resolution = medium ? 0.75 : scale;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * resolution);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.28;
-    this.renderer.shadowMap.enabled = shadows !== "off";
+    this.renderer.shadowMap.enabled = !medium && shadows !== "off";
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.fx.share = smoke === "all" ? 1 : 0.5;
-    this.water = new Water(day.catalog);
+    if (settings.weather && (trees !== "few" || forecast.belt)) {
+      this.sky = new Sky(this.renderer, trees === "all" ? 2 : trees === "fewer" ? 3 : 4);
+      this.scene.add(this.sky.group);
+    }
+    this.water = new Water(day.catalog, this.sky, trees === "all" ? 200 : trees === "fewer" ? 128 : 0);
     this.planes.group.traverse((o) => (o.castShadow = false));
-    this.sun.castShadow = shadows !== "off";
+    this.sun.castShadow = this.renderer.shadowMap.enabled;
     this.sun.shadow.mapSize.setScalar(shadows === "high" ? 2048 : 1024);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
+    this.water.group.renderOrder = -2;
+    this.water.wash(this.wakes.mesh.material);
     this.wakes.mesh.renderOrder = 2;
     this.scene.add(
       this.water.group,
@@ -165,14 +207,22 @@ export class SeaView {
   }
 
   frame(dt: number) {
+    const start = performance.now();
     const { day, camera, fx, strokes } = this;
     // Smoke and waves go on at the pace of the player, but stand still with the war.
     const flow = day.paused && !day.hud.over && !this.idle ? 0 : dt;
     this.clock += flow;
     camera.update(dt);
     const { target, distance } = camera;
-    this.shine();
-    this.water.update(flow, target.x, target.z, this.light.night);
+    const sky = conditions(this.forecast, day.hud.minutes);
+    sky.cloud = day.hud.cloud;
+    sky.rain = this.sky?.cells(day, camera, this.forecast.belt) ?? 0;
+    if (!this.settings.weather) sky.cloud = sky.rain = sky.haze = 0;
+    this.shine(sky);
+
+    const drift = calm.matches ? 0 : flow;
+    this.sky?.update(drift, camera, this.light, sky);
+    this.water.update(drift, target.x, target.z, this.light, distance, sky);
     strokes.clear(target.x, target.z, distance * 2.6 + 30);
     this.crowd.clear();
     this.planes.clear();
@@ -187,33 +237,61 @@ export class SeaView {
     this.planes.done();
     this.wakes.done();
     this.air.done();
-    fx.update(flow, this.renderer.domElement.height, camera.lens, 0.16);
+    fx.update(flow, this.renderer.domElement.height, camera.lens, Math.cos(sky.angle) * sky.force * 0.41);
+    this.sky?.clouds.paint(this.renderer, camera.lens, this.flare);
     this.renderer.render(this.scene, camera.lens);
+    if (this.settings.quality === "auto" && this.sky && this.sky.clouds.divisor < 4) {
+      // Count missed refreshes too. WebGL can queue work after frame() returns.
+      const ms = performance.now() - start;
+      if (ms >= 9) this.slow++;
+      if (ms >= 17 || dt > 0.021) this.late++;
+      if (++this.frames === 120) {
+        if (this.slow >= 60 || this.late >= 6) {
+          const clouds = this.sky.clouds;
+          clouds.divisor++;
+          this.fineWakes = false;
+          clouds.material.defines.STEPS = 12;
+          clouds.material.needsUpdate = true;
+          this.renderer.setPixelRatio(this.renderer.getPixelRatio() * 0.8);
+          this.renderer.shadowMap.enabled = this.sun.castShadow = false;
+        }
+        this.frames = this.slow = this.late = 0;
+      }
+    }
   }
-  private shine() {
+  private shine({ cloud, rain, haze, moon }: ReturnType<typeof conditions>) {
     const { sun, fill, light, camera, day } = this;
     const [y, m, d] = day.catalog.from.split("-").map(Number);
-    light.stand(new Date(Date.UTC(y, m - 1, d)), ((day.hud.minutes - NOON) / 720) * Math.PI);
+    light.stand(
+      new Date(Date.UTC(y, m - 1, d + Math.floor(day.hud.minutes / 1440))),
+      ((day.hud.minutes - this.forecast.noon) / 720) * Math.PI,
+    );
     const { x, z } = camera.target;
     const reach = clamp(camera.distance * 0.75, 12, 70);
     sun.color.copy(light.sun);
-    sun.intensity = light.power * lerp(1, 0.4, light.night);
+    // However dark the night, the ships have to be seen.
+    const dim = (0.61 * cloud + 0.18 * rain) * (1 - 0.7 * light.night);
+    sun.intensity = light.power * lerp(1, 0.5 + moon * 0.3, light.night) * (1 - dim);
     sun.target.position.set(x, 0, z);
-    sun.position.set(x + light.from.x * 200, light.from.y * 200, z + light.from.z * 200);
+    const low = (1 - THREE.MathUtils.smoothstep(light.from.y, 0.23, 0.38)) * (1 - light.night);
+    sun.position.set(x + light.from.x * 200, light.from.y * (200 - 92 * low), z + light.from.z * 200);
+    light.from.subVectors(sun.position, sun.target.position).normalize();
+    sun.intensity *= 1 + low * 0.65;
     const box = sun.shadow.camera;
     if (Math.abs(box.right - reach) > reach * 0.1) {
       [box.left, box.right, box.top, box.bottom] = [-reach, reach, reach, -reach];
       box.updateProjectionMatrix();
     }
     fill.color.copy(light.fill);
-    fill.intensity = light.low * lerp(1.7, 2.6, light.night);
+    fill.intensity = light.low * lerp(1.7 + cloud * 0.35, 3.7, light.night);
     this.haze.set(SEA_LOOK.haze).lerp(this.tone.set(light.fill), 0.35);
     if (light.night) this.haze.lerp(this.tone.set(SEA_LOOK.night), light.night * 0.85);
+    this.haze.lerp(light.fill, cloud * 0.5);
     this.scene.background = this.haze;
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(this.haze);
-    fog.near = camera.distance * 1.7 + 60;
-    fog.far = camera.distance * 5 + 500;
+    fog.near = camera.distance * (1.4 - haze * 0.95);
+    fog.far = camera.distance * (5 - haze * 3) + 35;
   }
   private tone = new THREE.Color();
 
@@ -253,6 +331,16 @@ export class SeaView {
       if (!t) this.ships.set(s.id, (t = { x, z, turn, lean: 0, list: 0, past: [], down: 0 }));
       if (s.fate === "sunk") {
         t.down += flow;
+        const r = this.size(s) * Math.min(t.down * 0.38, 3);
+        if (r > 0)
+          for (const side of [-1, 1]) {
+            const slick: Dot[] = [];
+            for (let i = 0; i <= 12; i++) {
+              const d = side * r * (i / 12) * (2.6 + side * 0.85);
+              slick.push([x + d, 0, z + d * 0.31 + r * 0.13 * Math.sin(d * 6)]);
+            }
+            this.wakes.add(slick, r * 1.3, 0.95, "#141523");
+          }
         if (t.down > 9) continue;
       }
       [t.x, t.z] = [x, z];
@@ -262,21 +350,60 @@ export class SeaView {
       t.list += (clamp(s.flood, 0, 1) * 0.3 - t.list) * Math.min(flow * 0.5, 1);
       this.wake(t, s);
       if (Math.hypot(x - target.x, z - target.z) > distance * 2 + 40) continue;
-      const model = classes[ships[s.id].class].model;
+      const hull = classes[ships[s.id].class];
+      const model = hull.model;
       const size = this.size(s);
       const gone = s.fate === "sunk" ? clamp(t.down / 9, 0, 1) : 0;
-      const bob = Math.sin(this.clock * 1.1 + s.id * 2) * 0.012 * size;
+      const [cos, sin] = [Math.cos(t.turn), -Math.sin(t.turn)];
+      const half = size * (LONG[model] ?? 2.6) * 0.5;
+      const response = clamp(0.092 / hull.length, 0.25, 1);
+      const h = (along: number, side = 0) =>
+        this.water.height(x + cos * along - sin * side, z + sin * along + cos * side);
+      this.sky?.clouds.protect(
+        this.camera.screen(x - cos * half, 0, z - sin * half),
+        this.camera.screen(x + cos * half, 0, z + sin * half),
+        (half * 0.55) / this.pixel,
+      );
+      const bow = h(half),
+        stern = h(-half),
+        bob = (h(0) * 2 + bow + stern) * 0.25;
       at.position.set(x, bob - (s.flood * 0.05 + gone * gone * 1.5) * size, z);
       at.rotation.set(
-        t.lean + t.list + Math.sin(this.clock * 0.8 + s.id) * 0.02,
+        t.lean + t.list + gone * 0.94 + response * (h(0, -0.08) - h(0, 0.08)) * 6,
         t.turn,
-        Math.sin(this.clock * 1.2 + s.id * 1.7) * 0.012 + gone * 0.6,
+        (response * (bow - stern)) / (2 * half) + gone * 0.6,
       );
       at.scale.setScalar(size);
+      if (distance < 45 && !gone && s.knots > 2) {
+        const speed = clamp(s.knots / 26, 0, 1);
+        const spray = speed ** 2 * this.water.ahead(cos, sin) * clamp(0.5 + (bow - bob) * 55, 0, 1);
+        if (flow && !calm.matches) t.wet = Math.max(t.wet ?? 0, spray * 0.5);
+        for (const side of [-1, 1]) {
+          const arm: Dot[] = [];
+          for (let i = 0; i < 16; i += this.fineWakes ? 1 : 3) {
+            const d = half * (1 - i * 0.32),
+              off = side * half * (0.022 + i * 0.103);
+            arm.push([x + cos * d - sin * off, 1 + i * 0.056, z + sin * d + cos * off]);
+          }
+          this.wakes.add(arm, half * 0.104, speed * 0.73, SEA_LOOK.foam);
+          const drops = calm.matches ? 0 : Math.floor(flow * spray * 128 + Math.random());
+          for (let i = 0; i < drops; i++) {
+            const [a, , b] = arm[0];
+            fx.add("spray", a, bow + 0.01, b, half * 1.75, [-cos * half * 1.7, -sin * half * 1.7]);
+          }
+        }
+      }
       at.updateMatrix();
-      crowd.put(model, at.matrix, "#ffffff");
+      t.wet = Math.max(0, (t.wet ?? 0) - flow * 0.21);
+      crowd.put(model, at.matrix, "#ffffff", t.wet);
+      if (s.fire > 0.05)
+        this.water.fire(
+          x,
+          z,
+          s.fire * (0.12 + 0.88 * this.light.night) * (0.88 + 0.12 * Math.sin(this.clock * 9 + s.id)),
+          size * (1.65 + this.light.night * 1.6),
+        );
       if (!flow) continue;
-      const [cos, sin] = [Math.cos(t.turn), -Math.sin(t.turn)];
       const near = distance < 90;
       // A little smoke from every funnel, and far more from a ship on fire.
       if (near && s.knots > 5 && Math.random() < flow * 0.9)
@@ -300,7 +427,7 @@ export class SeaView {
       [t.x, t.z] = [x * KM, y * KM];
       t.turn += wrap(turn - t.turn) * Math.min(dt * 6, 1);
       const size = (boat ? 0.3 : 0.24) * this.swell;
-      at.position.set(t.x, boat ? 0.02 : -0.04, t.z);
+      at.position.set(t.x, this.water.height(t.x, t.z) + (boat ? 0.02 : -0.04), t.z);
       at.rotation.set(0, t.turn, boat ? 0.06 : 0);
       at.scale.setScalar(size);
       at.updateMatrix();
@@ -322,27 +449,25 @@ export class SeaView {
     const step = STEP * this.swell ** 0.4;
     const far = last ? Math.hypot(last[0] - t.x, last[2] - t.z) : 99;
     if (far > 12 && last) past.length = 0;
+    if (!past.length && alpha > 0.05) {
+      for (let i = 1; i < Math.min(most, 10); i++)
+        past.push([t.x - Math.cos(t.turn) * step * i, 0, t.z + Math.sin(t.turn) * step * i]);
+    }
     if (far > step) {
       past.unshift([t.x, 0.03, t.z]);
       if (past.length > most) past.length = most;
     }
     if (alpha < 0.05 || past.length < 3 || Math.hypot(t.x - target.x, t.z - target.z) > distance * 1.6 + 20)
       return;
-    const way = smooth([[t.x, 0.03, t.z], ...past]);
-    // The wash of the screws, bright and narrow, and the two arms that open behind the bow.
-    this.wakes.add(way.slice(0, way.length * 0.7), width * 0.55, alpha * 0.8, SEA_LOOK.foam);
-    if (distance > 75) return;
-    const n = way.length - 1;
-    for (const side of [-1, 1]) {
-      const arm: Dot[] = [];
-      for (let i = 0; i <= n; i += 2) {
-        const [a, b] = [way[Math.max(i - 1, 0)], way[Math.min(i + 1, n)]];
-        const [dx, dz] = [a[0] - b[0], a[2] - b[2]];
-        const off = (side * width * (0.5 + (i / n) * 3.2)) / (Math.hypot(dx, dz) || 1);
-        arm.push([way[i][0] - dz * off, 0.028, way[i][2] + dx * off]);
-      }
-      this.wakes.add(arm, width * 0.24, alpha * 0.42, SEA_LOOK.foam);
-    }
+    const path: Dot[] = far > step || far < 0.001 ? past : [[t.x, 0, t.z], ...past];
+    const way = this.fineWakes
+      ? distance < 23
+        ? smooth(path)
+        : path
+      : path.filter((_, i) => i % 2 === 0 || i === path.length - 1);
+    // The shader supplies height, leaving y free for the age of the foam.
+    const wash: Dot[] = way.map(([x, , z], i) => [x, 1 + i / (way.length - 1), z]);
+    this.wakes.add(wash, width * 4.6, alpha * 1.25, SEA_LOOK.foam);
   }
 
   /** Where the middle of a squadron is drawn. */
@@ -365,7 +490,6 @@ export class SeaView {
   private wing(flow: number, dt: number) {
     const { day } = this;
     const { aircraft } = day.catalog;
-    const span = this.wings;
     const time = day.hud.tick + day.since;
     for (const f of day.flights) {
       if (f.stand !== "air") continue;
@@ -373,6 +497,7 @@ export class SeaView {
       const way = Math.atan2(-f.wy, f.wx);
       const model = aircraft[f.craft].model;
       const fighter = aircraft[f.craft].arm === "guns";
+      const span = this.wings * (breadth[model] ?? 1);
       let t = this.tracks.get(f.id);
       if (!t) this.tracks.set(f.id, (t = { past: [], line: 0, seen: 0 }));
       t.seen = this.clock;
@@ -418,9 +543,18 @@ export class SeaView {
       }
       this.stalk(x, y, z, f.side);
     }
-    for (const r of day.raiders) {
-      if (r.craft !== "bomber" && r.craft !== "torpedo") continue;
-      const [x, y, z] = this.above(r, r.craft === "bomber" ? 0.085 : 0.083);
+    const single = day.raiders
+      .filter((r) => r.craft === "bomber" || r.craft === "torpedo")
+      .map((r) => ({ r, id: r.id, spot: this.above(r, r.craft === "bomber" ? 0.085 : 0.083) }));
+    const moved = this.apart.update(
+      single.map(({ id, spot }) => ({ id, x: spot[0], z: spot[2] })),
+      // Bombers are about twice as wide as the fighters.
+      this.wings * 2.2,
+      dt,
+    );
+    for (const { r, spot } of single) {
+      const [px, pz] = moved.get(r.id) ?? [0, 0];
+      const [x, y, z] = [spot[0] + px, spot[1], spot[2] + pz];
       const way = Math.atan2(-r.wy, r.wx);
       const key = `r${r.id}`;
       const fresh = !this.birds.has(key);
@@ -465,6 +599,8 @@ export class SeaView {
     at.rotation.set(b.bank, b.way, nose);
     at.scale.setScalar(span / SPAN);
     at.updateMatrix();
+    const point = this.camera.screen(x, y, z);
+    this.sky?.clouds.protect(point, point, span / this.pixel);
     this.planes.put(model, at.matrix, "#ffffff");
     this.shade(x, y, z, b.way);
     const [cos, sin] = [Math.cos(b.way), -Math.sin(b.way)];
@@ -628,12 +764,12 @@ export class SeaView {
     }
   }
   private splash(x: number, z: number, big: number) {
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 28; i++)
       this.fx.add(
         "splash",
-        x + (Math.random() - 0.5) * big * 0.3,
+        x + (Math.random() - 0.5) * big * 0.13,
         0.05,
-        z + (Math.random() - 0.5) * big * 0.3,
+        z + (Math.random() - 0.5) * big * 0.13,
         big * (1 + Math.random()),
       );
   }
@@ -675,6 +811,8 @@ export class SeaView {
     if (!ship) return;
     const size = this.size(ship);
     if (e.what === "miss") {
+      const trace = this.ships.get(ship.id);
+      if (trace) trace.wet = 1;
       const a = Math.random() * 6.28;
       const far = size * (0.7 + Math.random() * 0.9);
       this.splash(x + Math.cos(a) * far, z + Math.sin(a) * far, size * 1.5);
@@ -684,14 +822,14 @@ export class SeaView {
       fx.add("glow", x, 0.4 * size, z, size * 1.6);
       for (let i = 0; i < 8; i++) fx.add("soot", x, 0.3 * size, z, size * 1.6);
       this.heard("bombed", x, z);
-      this.camera.shake(0.25);
+      if (!calm.matches) this.camera.shake(0.25);
     } else if (e.what === "torpedoed") {
       this.splash(x, z, size * 2.6);
       this.splash(x, z, size * 1.8);
       fx.add("glow", x, 0.2 * size, z, size * 1.6);
       for (let i = 0; i < 6; i++) fx.add("smoke", x, 0.2 * size, z, size * 1.8);
       this.heard("torpedoed", x, z);
-      this.camera.shake(0.4);
+      if (!calm.matches) this.camera.shake(0.4);
     }
   }
 
@@ -705,6 +843,11 @@ export class SeaView {
       const [fx, fz] = [f.fx * KM, f.fy * KM];
       const long = Math.min(Math.hypot(hx - fx, hz - fz), 6);
       const back = (by: number): Spot => [hx - f.wx * by, hz - f.wy * by];
+      this.sky?.clouds.protect(
+        this.camera.screen(hx, 0, hz),
+        this.camera.screen(hx - f.wx * long, 0, hz - f.wy * long),
+        12,
+      );
       // A hairline of bubbles that anybody can count, older ones fainter, and a bright head.
       strokes.line([back(long), back(long * 0.5)], w * 1.2, SEA_LOOK.foam, 0.3);
       strokes.line([back(long * 0.5), back(long * 0.12)], w * 1.4, SEA_LOOK.foam, 0.6);
@@ -740,8 +883,15 @@ export class SeaView {
       g.turn ? 0.2 : 0.75,
     );
     if (g.turn) {
-      const to: Spot = [x + g.tx * 9, z + g.ty * 9];
-      strokes.sweep([[x, z], [x + g.tx * 4, z + g.ty * 4], to], w * 15, SEA_LOOK.turn, 0.75);
+      // Never longer than 170 pixels, so that its head stays in sight from near by.
+      const long = Math.min(9, w * 170);
+      const to: Spot = [x + g.tx * long, z + g.ty * long];
+      strokes.sweep(
+        [[x, z], [x + g.tx * long * 0.45, z + g.ty * long * 0.45], to],
+        w * 15,
+        SEA_LOOK.turn,
+        0.75,
+      );
     }
   }
   private bound(f: Flight) {

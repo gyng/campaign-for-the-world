@@ -3,8 +3,7 @@
 import * as THREE from "three";
 import type { Camera } from "./camera.ts";
 import type { Fx } from "./fx.ts";
-import { ZONE } from "./front.ts";
-import type { Ground } from "./ground.ts";
+import { ZONE, type SkyMap } from "./front.ts";
 
 const SPECKS = 9000;
 const VEILS = 90;
@@ -99,7 +98,7 @@ void main() {
 export class Weather {
   readonly group = new THREE.Group();
   private fx: Fx;
-  private ground: Ground;
+  private ground: SkyMap;
   private blown = 0;
   private devils = Array.from({ length: DEVILS }, () => ({
     x: 0,
@@ -126,14 +125,15 @@ export class Weather {
     rainy: { value: new THREE.Vector3() },
   };
 
-  constructor(fx: Fx, ground: Ground) {
+  constructor(fx: Fx, ground: SkyMap) {
     [this.fx, this.ground] = [fx, ground];
     this.uniforms.dusty = ground.uniforms.storm;
     this.uniforms.falls = ground.uniforms.falls;
     this.uniforms.land = ground.uniforms.size;
     this.uniforms.rainy = ground.uniforms.shower;
     this.uniforms.map.value.set(ground.width, ground.depth);
-    this.group.add(this.sheet(SPECKS, SPECK, SPECK_PAINT, 7), this.sheet(VEILS, VEIL, VEIL_PAINT, 6));
+    this.group.add(this.sheet(SPECKS, SPECK, SPECK_PAINT, 7));
+    if (!ground.ocean) this.group.add(this.sheet(VEILS, VEIL, VEIL_PAINT, 6));
   }
   private sheet(count: number, vertexShader: string, fragmentShader: string, order: number) {
     const g = new THREE.InstancedBufferGeometry();
@@ -147,6 +147,7 @@ export class Weather {
     const { uniforms } = this;
     const m = new THREE.ShaderMaterial({
       uniforms,
+      defines: this.ground.ocean ? { OCEAN: 1 } : {},
       vertexShader,
       fragmentShader,
       transparent: true,
@@ -162,7 +163,8 @@ export class Weather {
   update(dt: number, camera: Camera, want: Air, running: boolean) {
     const u = this.uniforms;
     const k = 1 - Math.exp(-dt * 0.9);
-    this.blown += dt * (0.75 + 0.25 * Math.sin(u.time.value * 0.31));
+    if (this.ground.ocean) this.blown = this.ground.uniforms.time.value;
+    else this.blown += dt * (0.75 + 0.25 * Math.sin(u.time.value * 0.31));
     u.time.value = this.blown;
     u.sand.value += (want.sand - u.sand.value) * k;
     u.rain.value += (want.rain - u.rain.value) * k;
