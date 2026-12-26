@@ -1,7 +1,7 @@
 // What the player holds in his hands: the squadrons he has picked, the pencil, the camera that follows, and the last news.
 // The panel and the chart both look here.
 import { type Tone, newsOf, SAYS } from "../data/narrows.ts";
-import type { Contact, Day, Flight, SeaEvent } from "./day.ts";
+import type { Contact, Day, Flight, SeaEvent, Ship } from "./day.ts";
 import type { SeaView } from "./view.ts";
 import { KM } from "./water.ts";
 
@@ -347,7 +347,17 @@ export class Bridge {
   /** Shows the name of the ship under a finger for a while. */
   ask(x: number, y: number) {
     const ship = this.view.under(x, y);
-    if (ship >= 0) this.asked = { ship, until: this.clock + 5 };
+    if (ship >= 0) this.showShip(ship);
+  }
+  goToShip(s: Ship) {
+    this.follow = false;
+    const [x, z] = this.view.spot(s);
+    this.view.camera.goTo(x, z);
+    this.showShip(s.id);
+  }
+  private showShip(ship: number) {
+    this.asked = { ship, until: this.clock + 5 };
+    this.touch();
   }
   pause() {
     if (this.day.hud.over || this.menu) return;

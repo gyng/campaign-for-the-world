@@ -22,19 +22,28 @@ export function shipFace(desk: Desk, s: Squadron): Face {
   const { squadrons, theatres, theatre } = session.catalog;
   const known = session.watching || s.side === session.side;
   return {
-    nation: theatres[theatre].nations[s.side] as Face["nation"],
+    ...squadronFace(theatres[theatre].nations[s.side] as Face["nation"], squadrons[s.row].short, s.hull),
     signs: desk.settings.signs,
+    mark: s.fights ? "✦" : "",
+    picked: look?.what === "ships" && look.id === s.id && known && !desk.menu,
+  };
+}
+
+export function squadronFace(nation: Face["nation"], name: string, strength: number): Face {
+  return {
+    nation,
+    name,
+    signs: "period",
     symbol: "ships",
     size: "",
-    name: squadrons[s.row].short,
-    strength: Math.round(s.hull * 25) / 25,
-    hurt: hurt(s.hull, false),
-    mark: s.fights ? "✦" : "",
+    strength: Math.round(strength * 25) / 25,
+    hurt: hurt(strength, false),
+    mark: "",
     alarm: false,
     star: false,
     led: false,
     old: false,
-    picked: look?.what === "ships" && look.id === s.id && known && !desk.menu,
+    picked: false,
   };
 }
 
@@ -67,8 +76,8 @@ export function faceOf(desk: Desk, u: Unit): Face {
 const kept = new Map<string, string>();
 let pen: CanvasRenderingContext2D | null = null;
 /** The same face as an image. The strip shows who is picked by itself. */
-export function picture(desk: Desk, u: Unit) {
-  const face = { ...faceOf(desk, u), picked: false };
+export function picture(values: Face) {
+  const face = { ...values, picked: false };
   const key = Object.values(face).join() + document.fonts.check("700 50px Geist");
   let url = kept.get(key);
   if (!url) {

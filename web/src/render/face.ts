@@ -9,7 +9,7 @@ export type Face = {
   /** Whose signs it wears: NATO's, or those of its own army. */
   signs: Signs;
   /** The arm that the sign stands for. */
-  symbol: "armour" | "motor" | "foot" | "recon" | "guns" | "ships";
+  symbol: "armour" | "motor" | "foot" | "recon" | "guns" | "ships" | "plane";
   /** How big it is, as marks on top of the box: XX is a division. */
   size: string;
   name: string;
@@ -34,6 +34,12 @@ const SHIP: Stroke[] = [
   { d: "M34 64V46H60V64Z", solid: true },
   { d: "M44 46V28H52V46Z", solid: true },
   { d: "M66 58H92M8 58H28" },
+];
+const PLANE: Stroke[] = [
+  {
+    d: "M46 12Q50 0 54 12L57 38L96 56V64L57 56L55 80L68 90V95L50 92L32 95V90L45 80L43 56L4 64V56L43 38Z",
+    solid: true,
+  },
 ];
 const INK = "#1d1a14";
 const BOX = { x: 50, y: 64, w: 156, h: 96 };
@@ -68,7 +74,8 @@ function grain() {
 export const wood = (nation: Face["nation"]) => COUNTER[nation].wood;
 
 export function draw(g: CanvasRenderingContext2D, f: Face) {
-  const sign = f.symbol === "ships" ? { strokes: SHIP } : signOf(f as Look);
+  const sign =
+    f.symbol === "ships" ? { strokes: SHIP } : f.symbol === "plane" ? { strokes: PLANE } : signOf(f as Look);
   const parts = "box" in sign ? sign.box : null;
   const { x, y, w, h } = parts ? BOX : FLAG;
   const cx = PIXELS / 2;

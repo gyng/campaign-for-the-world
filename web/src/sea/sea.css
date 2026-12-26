@@ -12,7 +12,11 @@
   inset: 0;
   pointer-events: none;
 }
-.sea button,
+.sea button {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.sea-card button,
 .sea a {
   display: inline-flex;
   align-items: center;
@@ -32,21 +36,21 @@
   touch-action: manipulation;
 }
 @media (hover: hover) {
-  .sea button:hover:not(:disabled, .on, .main, .comb),
+  .sea-card button:hover:not(:disabled, .on, .main, .comb),
   .sea a:hover {
     background: var(--button-hot);
   }
 }
-.sea button:focus-visible,
+.sea-card button:focus-visible,
 .sea a:focus-visible {
   outline: 2px solid var(--amber);
   outline-offset: 1px;
 }
-.sea button:disabled {
+.sea-card button:disabled {
   opacity: 0.45;
 }
-.sea button.on,
-.sea button.main {
+.sea-card button.on,
+.sea-card button.main {
   background: var(--amber);
   color: var(--ink);
   text-shadow: none;
@@ -57,7 +61,7 @@
   align-items: center;
   gap: 8px;
 }
-.sea button.sea-info {
+.sea-card button.sea-info {
   min-width: 30px;
   padding: 0 6px;
   background: none;
@@ -106,34 +110,39 @@
   color: var(--amber);
   font-weight: 600;
 }
-.sea-top {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+
+.sea #when {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
+  left: 50%;
+  right: auto;
+  top: 18px;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
-.sea-top .sea-clock {
-  min-width: 56px;
-  text-align: center;
-  font: 600 20px/1 var(--sans);
-  font-variant-numeric: tabular-nums;
-  text-shadow: var(--lift);
+.sea #when time {
+  width: auto;
 }
-.sea-top .half {
-  font-size: 15px;
+.sea #left {
+  width: min(260px, 31vw);
+  gap: 3px;
+  top: 18px;
 }
-.sea-top .tons {
-  flex: 1;
-  max-width: 520px;
-  margin: 0 6px;
-  text-shadow: var(--lift);
+.sea #tools {
+  left: auto;
+}
+.sea #tools b {
+  font-size: 18px;
+}
+.sea-top .behind {
+  color: var(--amber);
+}
+.sea-top .lost {
+  color: var(--bad);
 }
 .sea-top .bar {
   display: flex;
-  height: 7px;
+  height: 5px;
   border-radius: 4px;
   overflow: hidden;
   background: #14110a99;
@@ -150,33 +159,11 @@
 .sea-top .bar .lost {
   background: #8d3325;
 }
-.sea-top .words {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.sea-top em {
-  margin-left: 6px;
-  font-style: normal;
-}
-.sea-top em.behind {
-  color: var(--amber);
-}
-.sea-top em.lost {
-  color: var(--bad);
-}
-.sea-top .togo {
-  margin-left: auto;
-  font-weight: 600;
-  text-shadow: var(--lift);
-  white-space: nowrap;
-}
 .sea-news {
   position: absolute;
-  top: 62px;
-  left: 0;
-  right: 0;
+  top: 58px;
+  left: min(36%, 310px);
+  right: min(36%, 310px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -217,61 +204,91 @@
   }
 }
 .sea-ask {
-  right: 10px;
-  bottom: 74px;
+  position: relative;
+  align-self: flex-end;
+  margin: 0 var(--edge) 8px;
   padding: 10px 12px;
 }
 .sea-ask b {
   display: block;
   margin-bottom: 8px;
 }
+
 .sea-low {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
+  inset: auto 0 8px;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+.sea #strip.many {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  padding: 0;
+  overflow: visible;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 0;
+  flex-wrap: wrap;
+}
+.sea-wings,
+.sea-ships {
+  display: flex;
+  align-items: center;
 }
 .sea-wings {
+  width: min(100%, 372px);
+}
+#strip .sea-wings button {
+  flex: 1;
+  min-width: 0;
+  font: 600 11px/16px var(--sans);
+}
+#strip .sea-wings small {
   display: flex;
-  gap: 5px;
-}
-.sea-wings button {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 3px;
-  width: 88px;
-  height: 52px;
-  padding: 6px 8px;
-  text-align: left;
-}
-.sea-wings button:not(.air, .on) {
-  color: var(--dim);
-}
-.sea-wings b {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-.sea-wings b span {
-  display: inline-flex;
+  justify-content: center;
   align-items: center;
-  gap: 2px;
-}
-.sea-wings small {
+  font: inherit;
   color: inherit;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 11px;
-  font-weight: 450;
+  margin: 5px 0 2px;
 }
-.sea-wings small {
+#strip .sea-wings kbd {
+  margin: 0;
+  padding: 0 4px 0 0;
+  color: var(--amber);
+  font: inherit;
+}
+.sea-wings .stores {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 5px;
+  height: 7px;
+}
+.sea-wings button:disabled {
+  opacity: 0.5;
+}
+.sea-ships {
+  max-width: 100%;
+  padding: 16px 4px 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+#strip .sea-ships button {
+  flex: 0 0 50px;
+}
+#strip .sea-ships .screen {
+  flex-basis: 60px;
+}
+#strip .behind img {
+  outline: 2px solid var(--amber);
+  filter: sepia(0.7) saturate(2);
+}
+#strip .sunk img {
+  filter: brightness(0.56) saturate(2) hue-rotate(-18deg);
 }
 .sea-wings .shots {
   display: inline-flex;
@@ -294,6 +311,7 @@
   color: var(--bad);
 }
 .sea-wings i {
+  flex: 1;
   display: block;
   height: 3px;
   border-radius: 2px;
@@ -305,15 +323,39 @@
 .sea-wings i i.low {
   background: var(--bad);
 }
+
 .sea-orders {
   position: relative;
   display: flex;
-  gap: 5px;
-  margin-left: auto;
+  align-self: flex-end;
+  margin-right: var(--edge);
+  margin-bottom: 16px;
+  gap: 3px;
 }
 .sea-orders button {
-  height: 52px;
-  min-width: 52px;
+  min-width: 42px;
+  height: 42px;
+}
+.sea-orders button:not(.icon) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sea-orders button:not(.icon, .on):hover:enabled {
+  color: var(--amber);
+}
+.sea-orders button.on {
+  background: var(--amber);
+  color: var(--ink);
+  text-shadow: none;
+}
+.sea-orders button:disabled {
+  opacity: 0.4;
 }
 .sea-orders .pair {
   display: flex;
@@ -387,83 +429,76 @@
 .sea-end .record {
   color: var(--dim);
 }
+
 @media (max-width: 760px) {
-  .sea-top .togo span,
-  .sea-top .words em {
-    display: none;
+  .sea #when {
+    top: 9px;
+    font-size: 16px;
   }
-  .sea-top .sea-clock {
-    min-width: 46px;
-    font-size: 17px;
+  .sea #left {
+    top: 40px;
+    left: 10px;
+    width: 40vw;
+    font-size: 12px;
   }
-  .sea-top button {
-    padding: 0 8px;
+  .sea #tools {
+    top: 34px;
+    right: 5px;
   }
-}
-@media (max-width: 560px) {
-  .sea-top {
-    flex-wrap: wrap;
-  }
-  .sea-top .tons {
-    order: 9;
-    flex-basis: 100%;
-    margin: 0;
+  .sea #tools .icon {
+    width: min(34px, 9vw);
   }
   .sea-news {
-    top: 92px;
+    top: 100px;
+    left: 0;
+    right: 0;
   }
-  .sea-low {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 6px;
+  .sea:has(#left > .lost, #left > .behind) .sea-news {
+    top: 135px;
   }
-  .sea-wings button {
-    flex: 1;
-    width: 0;
-    min-width: 0;
-    padding: 6px 5px;
-  }
-  .sea-wings small {
-    font-size: 10px;
-  }
-  .sea-wings .shots {
-    gap: 1px;
-  }
-  .sea-wings .shots u {
-    width: 2px;
+  .sea-news p:first-child:not(.hint) {
+    font-size: 16px;
   }
   .sea-orders {
+    margin-right: 8px;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    width: 100%;
+    justify-content: end;
   }
-  .sea-dusk {
-    justify-content: flex-end;
-    flex-basis: 100%;
-    margin: 0;
+  .sea-orders button span {
+    display: none;
   }
   .sea-ask {
-    left: 10px;
-    bottom: 190px;
+    margin: 0 10px 8px;
+    align-self: stretch;
   }
 }
-@media (max-height: 480px) {
-  .sea-wings button {
-    width: 70px;
-    height: 46px;
+@media (max-height: 480px) and (min-width: 761px) {
+  .sea #strip.many {
+    flex-wrap: nowrap;
+    column-gap: 10px;
   }
-  .sea-orders button {
-    height: 46px;
-    min-width: 44px;
+  .sea-wings {
+    flex: none;
+    width: 324px;
   }
   .sea-ask {
-    bottom: 64px;
+    position: absolute;
+    left: 0;
+    bottom: 94px;
   }
-  .sea-news {
-    top: 50px;
+  .sea-low:has(.sea-ask) .sea-orders button span {
+    display: none;
   }
+  .sea:has(.sea-ask) .sea-news .hint,
   .sea-news p:not(:first-child, .hint) {
     display: none;
+  }
+  .sea-news {
+    left: 26%;
+    right: 26%;
+  }
+  .sea #left {
+    width: 24vw;
   }
 }
 @media (prefers-reduced-motion: reduce) {

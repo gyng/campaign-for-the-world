@@ -9,7 +9,6 @@ import {
   LocateFixed,
   LogOut,
   Pause,
-  Plane,
   PlaneLanding,
   PlaneTakeoff,
   Play,
@@ -26,7 +25,10 @@ import {
 import { Tooltip } from "radix-ui";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { PROTOTYPE, SAYS } from "../data/narrows.ts";
-import { Tip } from "../ui/kit.tsx";
+import { date } from "../data/words.ts";
+import type { Face } from "../render/face.ts";
+import { picture, squadronFace } from "../ui/faces.ts";
+import { Icon, Tip } from "../ui/kit.tsx";
 import type { Bridge } from "./bridge.ts";
 import type { Flight, Ship } from "./day.ts";
 import type { Ear } from "./ear.ts";
@@ -58,10 +60,13 @@ export function Panel({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
     <Provide>
       <Top bridge={bridge} ear={ear} />
       {!aiming && <News bridge={bridge} />}
-      {!aiming && <Decision bridge={bridge} />}
       <div className="sea-low">
-        <Squadrons bridge={bridge} />
+        <nav id="strip" className="many" aria-label="Squadrons and ships">
+          <Squadrons bridge={bridge} />
+          <Ships bridge={bridge} />
+        </nav>
         {picking ? <Send bridge={bridge} /> : <Orders bridge={bridge} />}
+        {!aiming && <Decision bridge={bridge} />}
       </div>
     </Provide>
   );
@@ -106,7 +111,7 @@ const About = () => (
       </ul>
     }
   >
-    <button className="sea-info" aria-label="How to play">
+    <button className="icon" aria-label="How to play">
       <Info size={16} />
     </button>
   </Tip>
@@ -118,7 +123,9 @@ function Brief({ bridge }: { bridge: Bridge }) {
     <main className="sea-card sea-brief">
       <small className="sea-mark">{PROTOTYPE.tag}</small>
       <h1>{SAYS.title}</h1>
-      <p className="when">{SAYS.when}</p>
+      <p className="when">
+        {SAYS.when}, {date(0, 0, bridge.day.catalog.from)}
+      </p>
       <p>{SAYS.brief}</p>
       <div className="row">
         {save && (
@@ -152,72 +159,71 @@ function Top({ bridge, ear }: { bridge: Bridge; ear: Ear }) {
   const share = (n: number) => ({ flexGrow: Math.max(n, 0) });
   return (
     <header className="sea-top">
-      <Button name={SAYS.menu} onClick={() => (bridge.store(), (location.search = ""))}>
-        <LogOut size={16} />
-      </Button>
-      <Button
-        name={day.paused ? SAYS.play : SAYS.pause}
-        keys="Space"
-        className={day.paused ? "on" : ""}
-        onClick={() => bridge.pause()}
-      >
-        {day.paused ? <Play size={16} /> : <Pause size={16} />}
-      </Button>
-      <b className="sea-clock">{clock(hud.minutes)}</b>
-      <Button
-        name={SAYS.slower}
-        className={day.haste < 1 ? "on half" : "half"}
-        onClick={() => {
-          day.haste = day.haste < 1 ? 1 : 0.5;
-          bridge.touch();
-        }}
-      >
-        ½
-      </Button>
-      <div
-        className="tons"
-        role="img"
-        aria-label={`${tons(safe)} t ${SAYS.safe}, ${tons(hud.behind)} t ${SAYS.behind}, ${tons(lost)} t ${SAYS.lost}`}
-      >
+      <h2 id="when">
+        <span className="day">{date(hud.minutes / 1440, 0, catalog.from, 1)}</span>
+        <time>{clock(hud.minutes)}</time>
+      </h2>
+      <div id="left">
+        <span>
+          <b>{tons(safe)} t</b> {SAYS.safe}
+        </span>
         <span className="bar">
           <i className="safe" style={share(safe)} />
           <i className="behind" style={share(hud.behind)} />
           <i className="lost" style={share(lost)} />
         </span>
-        <span className="words">
-          <b>{tons(safe)} t</b> {SAYS.safe}
-          {hud.behind > 0 && (
-            <em className="behind">
-              {" "}
-              {tons(hud.behind)} t {SAYS.behind}
-            </em>
-          )}
-          {lost > 1 && (
-            <em className="lost">
-              {" "}
-              {tons(lost)} t {SAYS.lost}
-            </em>
-          )}
-        </span>
+        {hud.behind > 0 && (
+          <span className="behind">
+            {tons(hud.behind)} t {SAYS.behind}
+          </span>
+        )}
+        {lost > 0 && (
+          <span className="lost">
+            {tons(lost)} t {SAYS.lost}
+          </span>
+        )}
+        <b>
+          {Math.round(left)} km {SAYS.togo}
+        </b>
       </div>
-      <span className="togo">
-        {Math.round(left)} km <span>{SAYS.togo}</span>
-      </span>
-      {!bridge.follow && (
-        <Button name={SAYS.follow} keys="F" className="on" onClick={() => bridge.chase()}>
-          <LocateFixed size={16} />
-        </Button>
-      )}
-      <Button
-        name={SAYS.sound}
-        onClick={() => {
-          ear.volume = ear.volume ? 0 : 0.8;
-          bridge.touch();
-        }}
-      >
-        {ear.volume ? <Volume2 size={16} /> : <VolumeX size={16} />}
-      </Button>
-      <About />
+      <nav id="tools" aria-label="Game controls">
+        <Icon
+          name={day.paused ? SAYS.play : SAYS.pause}
+          keys="Space"
+          on={day.paused}
+          onClick={() => bridge.pause()}
+        >
+          {day.paused ? <Play /> : <Pause />}
+        </Icon>
+        <Icon
+          name={SAYS.slower}
+          on={day.haste < 1}
+          onClick={() => {
+            day.haste = day.haste < 1 ? 1 : 0.5;
+            bridge.touch();
+          }}
+        >
+          <b>½</b>
+        </Icon>
+        {!bridge.follow && (
+          <Icon name={SAYS.follow} keys="F" onClick={() => bridge.chase()}>
+            <LocateFixed />
+          </Icon>
+        )}
+        <Icon
+          name={SAYS.sound}
+          onClick={() => {
+            ear.volume = ear.volume ? 0 : 0.8;
+            bridge.touch();
+          }}
+        >
+          {ear.volume ? <Volume2 /> : <VolumeX />}
+        </Icon>
+        <About />
+        <Icon name={SAYS.menu} onClick={() => (bridge.store(), (location.search = ""))}>
+          <LogOut />
+        </Icon>
+      </nav>
     </header>
   );
 }
@@ -278,33 +284,36 @@ const SHOTS = 5;
 const shots = (f: Flight) => Math.min(Math.floor(f.rounds / 0.18 + 0.01), SHOTS);
 function Squadrons({ bridge }: { bridge: Bridge }) {
   const { day, chosen } = bridge;
-  const here = bridge.mine.filter((f) => f.stand !== "gone");
-  if (!here.length) return null;
+  const here = bridge.mine;
+  if (!here.some((f) => f.stand !== "gone")) return null;
   return (
-    <nav className="sea-wings" aria-label="Squadrons">
-      {bridge.mine.map((f, i) => {
+    <div className="sea-wings" aria-label="Squadrons">
+      {here.map((f, i) => {
         const s = day.catalog.squadrons[f.id];
+        const face = squadronFace(day.catalog.flags[f.side] as Face["nation"], s.name, f.count / s.count);
         const air = f.stand === "air";
         const level = air ? f.fuel : f.stand === "fuelling" ? 1 - f.wait / 840 : 1;
         return (
           <button
             key={f.id}
-            className={`${chosen.has(f.id) ? "on" : ""} ${air ? "air" : ""}`}
+            className={chosen.has(f.id) ? "on" : ""}
+            aria-keyshortcuts={String(i + 1)}
             aria-pressed={chosen.has(f.id)}
             disabled={f.stand === "gone"}
             aria-label={`${s.name} Squadron, ${f.count} ${day.catalog.aircraft[f.craft].name}, ${doing(f)}`}
             title={`${day.catalog.aircraft[f.craft].name} (${i + 1})`}
             onClick={() => bridge.pick(f.id)}
           >
-            <b>
-              {s.name}
-              <span>
-                <Plane size={11} />
-                {f.count}
-              </span>
-            </b>
+            <img
+              src={picture({ ...face, symbol: "plane", mark: String(f.count) })}
+              alt=""
+              draggable={false}
+            />
             <small>
+              <kbd>{i + 1}</kbd>
               {doing(f)}
+            </small>
+            <span className="stores">
               {air && (
                 <span className="shots" aria-label={`${shots(f)} of ${SHOTS} passes of ammunition`}>
                   {Array.from({ length: SHOTS }, (_, k) => (
@@ -312,17 +321,64 @@ function Squadrons({ bridge }: { bridge: Bridge }) {
                   ))}
                 </span>
               )}
-            </small>
-            <i>
-              <i
-                className={air && level < 0.25 ? "low" : ""}
-                style={{ width: `${Math.round(level * 100)}%` }}
-              />
-            </i>
+              <i aria-label={`Fuel ${Math.round(level * 100)}%`}>
+                <i
+                  className={air && level < 0.25 ? "low" : ""}
+                  style={{ width: `${Math.round(level * 100)}%` }}
+                />
+              </i>
+            </span>
           </button>
         );
       })}
-    </nav>
+    </div>
+  );
+}
+
+function Ships({ bridge }: { bridge: Bridge }) {
+  const { day, asked, clock } = bridge;
+  const { ships, catalog } = day;
+  const escorts = ships.filter(
+    (s) =>
+      s.side === 0 &&
+      catalog.classes[catalog.ships[s.id].class].screen &&
+      (s.group === day.lead.id || day.groups[s.group].joined),
+  );
+  const ring = escorts.filter((s) => s.fate === "sails" && s.beside < 0 && s.hunts < 0);
+  const counter = (s: Ship, screen = false) => {
+    const { name } = catalog.ships[s.id];
+    const picked =
+      clock < asked.until && (screen ? ring.some((d) => d.id === asked.ship) : asked.ship === s.id);
+    const label = screen
+      ? `Destroyer screen, ${ring.length}`
+      : `${name}, ${SAYS.fate[s.fate]}, ${Math.round(s.flood * 100)}% flooded`;
+    const face = squadronFace(
+      catalog.flags[s.side] as Face["nation"],
+      screen ? "DD" : name.slice(0, 5),
+      screen ? ring.length / escorts.length : s.fate === "sunk" ? 0 : 1 - s.flood,
+    );
+    if (screen) face.mark = String(ring.length);
+    else if (s.fire > 0.1) {
+      face.mark = "!";
+      face.alarm = true;
+    }
+    return (
+      <Tip key={s.id} text={label}>
+        <button
+          className={`${screen ? "screen" : s.fate} ${picked ? "on" : ""}`}
+          aria-label={label}
+          onClick={() => bridge.goToShip(s)}
+        >
+          <img src={picture(face)} alt="" draggable={false} />
+        </button>
+      </Tip>
+    );
+  };
+  return (
+    <div className="sea-ships" aria-label="Ships">
+      {ring.length > 0 && counter(ring[0], true)}
+      {ships.filter((s) => day.cargo(s.id) > 0).map((s) => counter(s))}
+    </div>
   );
 }
 
@@ -421,7 +477,7 @@ function Orders({ bridge }: { bridge: Bridge }) {
         </p>
       )}
       <Evening bridge={bridge} />
-      <Button name={SAYS.left} keys="Q" onClick={() => bridge.turn(-45)}>
+      <Button className="icon" name={SAYS.left} keys="Q" onClick={() => bridge.turn(-45)}>
         <CornerUpLeft size={18} />
       </Button>
       {comb ? (
@@ -429,14 +485,21 @@ function Orders({ bridge }: { bridge: Bridge }) {
           <Waves size={18} /> <span>{SAYS.comb}</span>
         </Button>
       ) : (
-        <Button name={SAYS.resume} keys="R" disabled={!g.turn} onClick={() => bridge.resumeCourse()}>
-          <Route size={18} /> <span>{SAYS.resume}</span>
-        </Button>
+        !!g.turn && (
+          <Button className="icon" name={SAYS.resume} keys="R" onClick={() => bridge.resumeCourse()}>
+            <Route size={18} />
+          </Button>
+        )
       )}
-      <Button name={SAYS.right} keys="E" onClick={() => bridge.turn(45)}>
+      <Button className="icon" name={SAYS.right} keys="E" onClick={() => bridge.turn(45)}>
         <CornerUpRight size={18} />
       </Button>
-      <Button name={SAYS.round} disabled={g.tight < 0.05} onClick={() => bridge.screen([g.fx, g.fy], 0)}>
+      <Button
+        className="icon"
+        name={SAYS.round}
+        disabled={g.tight < 0.05}
+        onClick={() => bridge.screen([g.fx, g.fy], 0)}
+      >
         <Shield size={18} />
       </Button>
     </div>

@@ -14,6 +14,19 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    version: "0.75.1",
+    date: "2026-12-27",
+    title: "One look for land, sea and air",
+    summary: "The Narrows now has the same corners, icons and counters as the war on land.",
+    kinds: {
+      Art: [
+        "At sea, squadrons and ships are counters along the bottom, as units are on land. They show damage and who falls behind.",
+        "The date is in the middle, the convoy in the left corner, and plain icons on the right. The bar at the top is gone.",
+      ],
+      New: ["A click on a ship's counter goes to the ship."],
+    },
+  },
+  {
     version: "0.75.0",
     date: "2026-12-27",
     title: "The Narrows: a prototype at sea",

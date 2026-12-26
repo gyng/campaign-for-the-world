@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { STATES, fullName, percent } from "../data/words.ts";
 import { useDesk } from "./desk.ts";
-import { picture } from "./faces.ts";
+import { faceOf, picture } from "./faces.ts";
 import { Gear, Tip } from "./kit.tsx";
 import { TipName } from "./UnitName.tsx";
 import { worry } from "./worry.ts";
@@ -55,7 +55,13 @@ export function Strip() {
               onClick={(e) => desk.pick(u.id, e.shiftKey)}
               onDoubleClick={() => desk.goTo(u.x, u.z, 22)}
             >
-              <img key={hit} className={hit ? "hit" : ""} src={picture(desk, u)} alt="" draggable={false} />
+              <img
+                key={hit}
+                className={hit ? "hit" : ""}
+                src={picture(faceOf(desk, u))}
+                alt=""
+                draggable={false}
+              />
               {u.delegated > 0 && !session.watching && <Gear on />}
               {number(u.id, i) > 0 && !session.watching && <kbd>{number(u.id, i)}</kbd>}
             </button>

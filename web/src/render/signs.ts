@@ -9,7 +9,7 @@
 import type { Face } from "./face.ts";
 
 export type Stroke = { d: string; solid?: boolean };
-export type Arm = Exclude<Face["symbol"], "ships">;
+export type Arm = Exclude<Face["symbol"], "ships" | "plane">;
 type Style = "nato" | "box" | "german" | "british" | "italian" | "japanese" | "soviet" | "turkish";
 
 /** Whose signs a nation's units wear. An army that is not here has NATO's: we found no manual of its own. */

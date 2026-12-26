@@ -15,10 +15,7 @@ export type Hit =
 type Box = { x: number; y: number; w: number; h: number };
 const FACE = '"Geist Digits", Geist, system-ui, sans-serif';
 const MAP = '"Libre Caslon Text", Georgia, serif';
-/** Where the news at the top ends, in the most it takes. */
-const NEWS = 152;
-/** Room at the edges for marks of what is out of view, in pixels: the bars of the panel are there. */
-const EDGE = { left: 22, right: 22, top: 74, bottom: 128 };
+const EDGE = { left: 22, right: 22, top: 74 };
 /** Ships' names all show from this near, in units. Further off only of those that are hit or asked for. */
 const NAMES = 17;
 const GRIP = 17;
@@ -28,6 +25,7 @@ export class Chart {
   private bridge: Bridge;
   private spots: { hit: Exclude<Hit, null>; x: number; y: number; r: number; box?: Box }[] = [];
   private taken: Box[] = [];
+  private low = 0;
   private canvas: HTMLCanvasElement;
   /** Where the pointer is, for the line from a squadron to it. */
   pointer: [number, number] | null = null;
@@ -66,11 +64,15 @@ export class Chart {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     this.spots = [];
     this.taken = [];
-    // The news is written there.
-    const talk = bridge.hint && bridge.clock - bridge.hint.at < 14;
-    if (talk || bridge.fresher.length)
-      this.taken.push({ x: innerWidth / 2 - 210, y: 56, w: 420, h: talk ? 92 : 62 });
     if (bridge.menu) return;
+    // Leave the panel clear as its rows change.
+    this.low = innerHeight - 24;
+    for (const item of document.querySelectorAll(".sea-top > *, .sea-news, .sea-orders, .sea-ask, #strip")) {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      if (!height) continue;
+      if (item.id === "strip") this.low = y - 18;
+      this.taken.push({ x: x - 5, y: y - 5, w: width + 10, h: height + 10 });
+    }
     const { distance } = bridge.view.camera;
     this.places(distance);
     if (!bridge.day.hud.over) this.grips();
@@ -192,7 +194,14 @@ export class Chart {
     const out = Math.max(ring * 1.13, (w * 74) / KM);
     // All round there is no side to it, so it waits astern of the way that the ships take.
     const [hx, hy] = tight > 0.05 || held ? [sx, sy] : [g.wy, -g.wx];
-    const [px, py] = this.put(mx + hx * out, my + hy * out);
+    const [px, at] = this.put(mx + hx * out, my + hy * out);
+    let py = at;
+    if (!held && at > 0 && at < innerHeight / 2) {
+      for (const b of this.taken) {
+        if (px + GRIP > b.x && px - GRIP < b.x + b.w && py + GRIP > b.y && py - GRIP < b.y + b.h)
+          py = b.y + b.h + GRIP;
+      }
+    }
     this.knob(px, py, SEA_LOOK.screen);
     ctx.save();
     ctx.translate(px - 8, py - 8);
@@ -263,7 +272,7 @@ export class Chart {
   ) {
     const { ctx } = this;
     const wide = innerWidth - EDGE.left - EDGE.right;
-    const low = innerHeight - EDGE.bottom;
+    const low = this.low;
     const inside = x > EDGE.left && x < innerWidth - EDGE.right && y > EDGE.top && y < low;
     let [px, py] = [x, y];
     const [cx, cy] = [innerWidth / 2, (EDGE.top + low) / 2];
@@ -293,11 +302,10 @@ export class Chart {
     const { convoy } = this;
     const down = [0, 25, -25, 50, -50, 75].map((off) => box.y + off);
     if (convoy) down.push(convoy.y - h - 2, convoy.y + convoy.h + 2);
-    // Below the news, for whatever comes from straight ahead, and then further down among its like.
-    if (box.y < NEWS) for (let n = 0; n < 5; n++) down.push(NEWS + n * 25);
+    for (let y = EDGE.top; y + h < low; y += 25) down.push(y);
     for (const y of down) {
       const b = { ...box, y };
-      if (this.free(b)) {
+      if (y >= 4 && y + h < low && this.free(b)) {
         box = b;
         break;
       }

@@ -29,7 +29,7 @@ export const TAGS = { ours: "#8f3b27", theirs: "#2f5d80", vague: "#4a4a42", ink:
 
 export const SAYS = {
   title: "The Narrows",
-  when: "Operation Pedestal, 12 August 1942",
+  when: "Operation Pedestal",
   brief:
     "Malta has food and fuel for a few weeks more. Fourteen merchant ships have to pass between Sicily and Tunisia in one day and half a night. Bring in as many tons as you can.",
   begin: "Sail",
@@ -39,7 +39,8 @@ export const SAYS = {
   about: [
     "Drag from the head of the convoy to draw its course.",
     "Drag the shield to move the destroyers to one side.",
-    "Pick squadrons, then a raid or a place.",
+    "Pick squadrons, then a raid, a place or a carrier to land on.",
+    "Below each squadron, the ticks show passes left and the line shows fuel.",
     "Fighters attack in passes. The first one from above does the most. One raid has room for two squadrons at a time.",
     "When torpedoes run, turn along their tracks. The ships are then a narrow target.",
     "After dusk: send a destroyer after a submarine, lay smoke, and fire star shell at torpedo boats.",
@@ -80,12 +81,12 @@ export const SAYS = {
   starTip: "Lights up the nearest torpedo boats. Guns then hit them further off.",
   smoke: "Lay smoke",
   smokeTip: "Pick a side. Torpedoes that are fired through smoke mostly miss.",
-  side: "Pick a side for the smoke",
+  side: "Pick smoke side",
   asks: (ship: string) => `${ship} falls behind`,
   safe: "in the convoy",
   behind: "behind",
   lost: "lost",
-  aim: "Pick a raid, a place, or a carrier to land on",
+  aim: "Pick raid, place or carrier",
   togo: "to go",
   hint: {
     raid: "A raid. Pick squadrons, then the raid.",
